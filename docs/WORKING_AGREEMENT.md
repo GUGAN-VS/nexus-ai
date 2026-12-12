@@ -1,30 +1,27 @@
 # Nexus AI – Working Agreement
 
-**Date:** 11 December 2026
+**Version:** 1.1 · **Date:** 12 December 2026
 
 ## How we work
-- Jira Scrum project NEX. Each phase of the development plan is an epic (E01–E09).
-- Development is user-executed and AI-guided: Claude explains each step and reviews results; the developer runs every command, makes every code change and updates Jira.
+- Work follows the phases in `docs/PLAN.md`, and progress is ticked off there.
+- Development is user-executed and AI-guided: Claude explains each step and reviews results; the developer runs every command and makes every change.
 - Work moves one checkpoint at a time. A checkpoint is done when its results have been reviewed.
+- Pace: about 10 hours a week.
 
 ## Priorities
-| Jira priority | SRS priority |
-|---|---|
-| High | Must |
-| Medium | Should |
-| Low | Could |
+When time is short, SRS priorities decide the order: Must first, then Should, then Could.
 
-## Definition of Ready (before an issue enters a sprint)
-- Linked to its epic and its SRS requirement IDs.
-- Description, acceptance criteria, dependencies and test expectations written.
-- Small enough to finish within one sprint.
-- Dependencies are done, or planned earlier in the same sprint.
+## Definition of Ready (before starting a piece of work)
+- Linked to its SRS requirement IDs.
+- Acceptance criteria and how it will be tested are clear.
+- Small enough to finish within a week.
+- Anything it depends on is finished.
 
 ## Definition of Done
 - All acceptance criteria met.
 - Tests written and passing, locally and in CI. Design and documentation tasks are reviewed and approved instead.
 - Database changes made through an Alembic migration.
 - Screens include loading, empty and error states (USB-01, USB-02).
-- Changes reviewed in a pull request and merged to main.
+- Merged to main through a pull request once CI exists (Phase 3); until then, committed to main directly.
 - Documentation updated when a decision, setup step or behaviour changed (ADR, README).
-- Results reviewed at the checkpoint.
+- The item is ticked in `docs/PLAN.md`.

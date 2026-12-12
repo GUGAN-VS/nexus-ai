@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 0.1 (draft) · **Date:** 11 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.0 (approved) · **Date:** 11 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 

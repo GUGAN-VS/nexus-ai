@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 0.1 (approved) · **Date:** 11 December 2026 · **Implements:** SRS v1.0
+**Version:** 1.1 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -23,7 +23,7 @@ flowchart LR
 | Worker | Processes uploads: extract, clean, chunk, embed, store. |
 | PostgreSQL + pgvector | All application data, including chunk embeddings. |
 | File storage | Uploaded original files, on a Docker volume. |
-| Ollama | Runs the local generative model. |
+| Ollama | Runs the local generative model (native Windows app, outside Docker). |
 
 ### 1.1 Upload flow
 1. The API checks permission, file type and size, saves the file, and creates the document (status Uploaded) and a processing job.
@@ -116,8 +116,15 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
   - Memory must be budgeted: cap Docker Desktop's VM at about 3 GB (Phase 3), install the CPU-only PyTorch build, and let Ollama unload the model when idle (default 5 minutes).
   - A future machine with more RAM or a GPU can use a larger model through a configuration change only.
 
+### ADR-011 Figma for the clickable prototype
+- **Status:** Accepted
+- **Context:** The plan requires an approved, clickable prototype before implementation, and the tool must be free.
+- **Decision:** Build the prototype in Figma on the free plan. The UI kit used for the style guide also decides the React component library for Phase 3, so screens carry over to code.
+- **Rejected:** Penpot (open-source, but fewer ready-made kits and a smaller community); a coded prototype (needs the development environment first and tends to grow into a half-built app).
+- **Consequences:** The prototype lives in Figma, outside the repository. Its link and approval date are recorded in `docs/PROTOTYPE.md`.
+
 ## 3. Decided in later phases
-- UI component library and prototype tool (Phase 2)
+- UI component library (Phase 2, chosen with the Figma style guide)
 - API conventions and error format (Phase 4)
 - Relevance threshold and prompt template (Phase 6)
 - Logging library (Phase 9)
