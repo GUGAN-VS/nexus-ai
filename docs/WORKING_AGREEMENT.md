@@ -1,10 +1,11 @@
 # Nexus AI – Working Agreement
 
-**Version:** 1.1 · **Date:** 12 December 2026
+**Version:** 1.2 · **Date:** 12 December 2026
 
 ## How we work
 - Work follows the phases in `docs/PLAN.md`, and progress is ticked off there.
-- Development is user-executed and AI-guided: Claude explains each step and reviews results; the developer runs commands and makes changes, unless they explicitly ask Claude to make a specific change.
+- Claude explains the concepts and technologies of each step first, then writes the code and configuration.
+- The developer runs every command (installs, Docker, migrations, tests), reviews the code and the results, and commits and pushes. Claude doesn't run commands or commit unless explicitly asked.
 - Work moves one checkpoint at a time. A checkpoint is done when its results have been reviewed.
 - Pace: about 10 hours a week.
 

@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.1 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.2 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -117,14 +117,20 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
   - A future machine with more RAM or a GPU can use a larger model through a configuration change only.
 
 ### ADR-011 Figma for the clickable prototype
-- **Status:** Accepted
+- **Status:** Superseded by ADR-012
 - **Context:** The plan requires an approved, clickable prototype before implementation, and the tool must be free.
 - **Decision:** Build the prototype in Figma on the free plan. The UI kit used for the style guide also decides the React component library for Phase 3, so screens carry over to code.
 - **Rejected:** Penpot (open-source, but fewer ready-made kits and a smaller community); a coded prototype (needs the development environment first and tends to grow into a half-built app).
 - **Consequences:** The prototype lives in Figma, outside the repository. Its link and approval date are recorded in `docs/PROTOTYPE.md`.
 
+### ADR-012 Coded prototype in React with shadcn/ui, kept in `prototype/`
+- **Status:** Accepted
+- **Context:** The developer chose not to learn Figma (ADR-011). An approved, clickable prototype is still required before implementation, and shadcn/ui was chosen as the UI library.
+- **Decision:** Build the prototype as a React app in `prototype/`: Vite, TypeScript, Tailwind CSS, shadcn/ui and React Router. It uses mock data only (no API calls, real sign-in or database), plus a development-only panel for switching demo states (errors, empty, loading). The real frontend is built separately in `frontend/` (Phases 3 and 7), and `prototype/` stays in the repository as the approved reference. shadcn/ui is the component library for both.
+- **Rejected:** Figma (ADR-011); a design canvas, whose screens would be thrown away because nothing carries over to code.
+- **Consequences:** The prototype is reviewed by running it locally. The frontend reuses its components and layouts by copying them. The prototype is frozen after approval, so only `frontend/` needs ongoing dependency updates.
+
 ## 3. Decided in later phases
-- UI component library (Phase 2, chosen with the Figma style guide)
 - API conventions and error format (Phase 4)
 - Relevance threshold and prompt template (Phase 6)
 - Logging library (Phase 9)
