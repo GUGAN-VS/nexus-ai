@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.2 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.3 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -102,16 +102,33 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
 - **Consequences:** Every chunk fits the model completely, and each chunk maps to exactly one page for citations. The starting values are checked against QLT-02.
 
 ### ADR-010 Generative model and where Ollama runs
-- **Status:** Accepted (final model chosen by benchmark in Phase 3)
+- **Status:** Accepted. Model chosen by benchmark on 12 Dec 2026: `qwen3:1.7b`.
 - **Context:** The machine check (11 Dec 2026) found an Intel Core i5-1335U (10 cores, 12 threads), 7.7 GB RAM, Intel UHD integrated graphics and no NVIDIA GPU. Answers are generated on the CPU, and memory is the tightest limit.
 - **Decision:**
-  - Run Ollama as the native Windows app, not in Docker. The API reaches it at `http://host.docker.internal:11434`.
-  - Use a small model of 1–3 billion parameters, 4-bit quantized. Shortlist: `llama3.2:3b`, `qwen3:1.7b` (thinking mode off), and `llama3.2:1b` as a fallback.
-  - Choose the final model in Phase 3 with a short benchmark: time to first token and tokens per second on a ~1,500-token prompt, plus answer quality on 5 sample questions.
-  - Keep prompts to about 1,500 tokens: up to 5 chunks plus recent messages.
+  - Run Ollama as the native Windows app, not in Docker. The API reaches it at `http://host.docker.internal:11434` from a container, or `http://localhost:11434` when run directly on Windows. The address is a setting.
+  - Use `qwen3:1.7b` (1.7 billion parameters, 4-bit quantized) with thinking mode turned off (`think: false`) in every request. Thinking mode writes hundreds of hidden tokens before the answer, which is far too slow on a CPU.
+  - Use a context window of 4,096 tokens (`num_ctx`).
+  - Keep prompts to about 1,500 tokens at most: up to 5 chunks plus recent messages. On this machine, the time to the first word is roughly the prompt's token count divided by 77, plus about 2 seconds.
+- **Benchmark (12 Dec 2026):** `scripts/benchmark_ollama.py`, Ollama 0.40.21, Docker Desktop closed. Prompt: rules, 5 passages, one earlier exchange and a question (about 1,100 tokens); temperature 0; 3 measured runs per model, each with a fresh prompt so Ollama's prompt cache can't help.
+
+  | Model | RAM | Cold start | Reading speed | First token, median / worst | Writing speed | Answer quality |
+  |---|---|---|---|---|---|---|
+  | `llama3.2:3b` | 2.4 GB | 6.8 s | 44 tokens/s | 26.9 s / 29.0 s | 7.3 tokens/s | Correct; cited only one of its two facts |
+  | `qwen3:1.7b` | 1.8 GB | 2.9 s | 77 tokens/s | 16.5 s / 17.8 s | 13.1 tokens/s | Correct; each fact cited to the right passage |
+  | `llama3.2:1b` | 1.4 GB | 2.1 s | 60 tokens/s | 20.3 s / 21.6 s | 13.3 tokens/s | Copied the passage layout and cited a passage that doesn't support the claim |
+
+  All three replied "I couldn't find this in your documents" to a question the passages couldn't answer. Quality was checked on these two questions only; Phase 6 builds a full evaluation set (QLT-02, QLT-03).
+- **Why `qwen3:1.7b`:**
+  - It has the fastest first word, with room to spare: about 21 seconds expected at the full 1,500-token budget.
+  - It writes at twice the PRF-02 minimum.
+  - It gave the best-cited answer.
+  - `llama3.2:3b` met the target only just. It slowed on each run (21 s, then 27 s, then 29 s), likely because the CPU throttled as it heated up, and at 1,500 tokens it would need about 34 seconds.
+  - `llama3.2:1b` is ruled out, because a citation that doesn't support the claim is the worst failure for this app.
 - **Rejected:** Ollama inside Docker, because memory inside Docker Desktop's VM is capped and harder to manage, and there is no GPU to pass through. 7–8 billion parameter models, because they need about 5 GB of RAM on their own.
 - **Consequences:**
-  - Answers are slow to start: roughly 10–30 seconds before the first word (to be measured). The UI needs clear "Searching your documents…" and "Writing answer…" states.
+  - Answers start after about 15–21 seconds. The UI needs clear "Searching your documents…" and "Writing answer…" states.
+  - PRF-02 is measured again in Phase 8 with everything running at once (Docker, PostgreSQL, the API and the embedding model).
+  - Fallback: if `qwen3:1.7b`'s quality falls short in Phase 6, use `llama3.2:3b` with fewer passages, to stay under 30 seconds.
   - Ollama is a separate install, documented in the README.
   - Memory must be budgeted: cap Docker Desktop's VM at about 3 GB (Phase 3), install the CPU-only PyTorch build, and let Ollama unload the model when idle (default 5 minutes).
   - A future machine with more RAM or a GPU can use a larger model through a configuration change only.

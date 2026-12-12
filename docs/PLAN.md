@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.4 · **Date:** 12 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.5 · **Date:** 12 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -22,7 +22,7 @@ Nexus AI is a private, self-hosted AI document assistant for a small team. Users
 | Database | PostgreSQL + pgvector | Qdrant is not part of the plan (ADR-003) |
 | Embeddings | Sentence Transformers, all-MiniLM-L6-v2 | |
 | LLM runtime | Ollama, native Windows app | ADR-010 |
-| Generative model | 1–3B parameters, 4-bit, CPU only | Chosen by benchmark in Phase 3 (ADR-010) |
+| Generative model | `qwen3:1.7b`, 4-bit, thinking off, CPU only | Chosen by benchmark on 12 Dec 2026 (ADR-010) |
 | Containers | Docker Compose | |
 | Migrations | Alembic | |
 | Testing | Pytest (backend), Playwright (UI) | |
@@ -107,7 +107,7 @@ Must be reviewed and approved before Phase 3 starts. Mock data only: no API call
 
 ### Phase 3 – Development environment
 The Ollama benchmark comes first. It tests the riskiest assumption, that a local model is fast enough on this CPU-only machine (PRF-02), and its result can change the design.
-- [ ] Ollama installed natively; model benchmark (`scripts/benchmark_ollama.py`); final model recorded in ADR-010
+- [x] Ollama installed natively; model benchmark (`scripts/benchmark_ollama.py`); final model recorded in ADR-010 (`qwen3:1.7b`)
 - [ ] Backend project (FastAPI): CPU-only PyTorch, module folders, health endpoint
 - [ ] PostgreSQL + pgvector in Docker Compose; Docker Desktop memory capped at about 3 GB
 - [ ] SQLAlchemy and Alembic, first migration
@@ -173,9 +173,9 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Install Ollama, pull the three shortlisted models and run the benchmark.
-2. Choose the model and record it in ADR-010.
-3. Continue Phase 3 with the backend project.
+1. Backend project: virtual environment, FastAPI, CPU-only PyTorch, module folders, health endpoint and a first test.
+2. PostgreSQL + pgvector in Docker Compose.
+3. SQLAlchemy and Alembic, first migration.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -187,3 +187,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.2 | 12 Dec 2026 | Moved to Markdown. Added sharing and the admin panel to the scope (from the SRS). Five more prototype screens. Ollama runs natively on Windows with a small CPU model chosen by benchmark (ADR-010). Figma for the prototype (ADR-011). Basic CI moved to Phase 3. Git repository created in Phase 1. Jira dropped; progress tracked in this file. The AI assistant may make a specific change when the user explicitly asks. Phase 1 complete. |
 | 1.3 | 12 Dec 2026 | Prototype built as code in `prototype/` instead of Figma (ADR-012); shadcn/ui chosen as the UI library; the real frontend stays separate in `frontend/`. |
 | 1.4 | 12 Dec 2026 | Phase 2 complete: prototype approved (`docs/PROTOTYPE.md`). Passwords need at least 8 characters; sign-in is blocked for 15 minutes after 5 failed attempts. The AI assistant now writes the code and explains the concepts first; the user runs commands and commits. Ollama benchmark moved to the start of Phase 3. |
+| 1.5 | 12 Dec 2026 | Generative model chosen by benchmark: `qwen3:1.7b` with thinking off (ADR-010). |
