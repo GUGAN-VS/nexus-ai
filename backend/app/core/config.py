@@ -1,0 +1,26 @@
+"""Server configuration, read from environment variables or from backend/.env during development (SEC-05).
+
+Values that differ between machines (addresses, passwords, model names) belong here, never in the code.
+Not to be confused with the `settings` module, which holds settings an Admin changes in the app.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # Each field is filled from the environment variable of the same name in capitals, e.g. OLLAMA_URL.
+    # The defaults are for local development.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    environment: str = "development"
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:1.7b"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Read the settings once and reuse them."""
+    return Settings()

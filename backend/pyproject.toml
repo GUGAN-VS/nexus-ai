@@ -1,0 +1,40 @@
+[project]
+name = "nexus-ai-backend"
+version = "0.1.0"
+description = "Nexus AI API and worker"
+# Pinned to 3.12 so the laptop and the Docker image (Phase 9) run the same Python
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic-settings>=2.6",
+    # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
+    "torch>=2.5",
+    "sentence-transformers>=3.3",
+]
+
+[project.optional-dependencies]
+# Tools for development and CI only: pip install -e ".[dev]"
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors and likely bugs, I: import order, B: common pitfalls, UP: modern Python syntax
+select = ["E", "F", "I", "B", "UP"]

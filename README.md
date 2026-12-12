@@ -7,6 +7,11 @@ A private, self-hosted AI assistant that answers questions about your documents,
 ## Documents
 - [Development plan](docs/PLAN.md), v1.5 (the original v1.1 is in `plan/`)
 - [Prototype review](docs/PROTOTYPE.md)
+
+## Code
+- [`backend/`](backend/README.md): FastAPI backend. Setup and run commands are in its README.
+- [`prototype/`](prototype/): the approved clickable prototype (mock data only).
+- [`scripts/`](scripts/): developer scripts, such as the Ollama model benchmark.
 - [Software Requirements Specification](docs/SRS.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE.md)
