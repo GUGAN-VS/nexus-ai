@@ -4,7 +4,7 @@
 
 ## How we work
 - Work follows the phases in `docs/PLAN.md`, and progress is ticked off there.
-- Development is user-executed and AI-guided: Claude explains each step and reviews results; the developer runs every command and makes every change.
+- Development is user-executed and AI-guided: Claude explains each step and reviews results; the developer runs commands and makes changes, unless they explicitly ask Claude to make a specific change.
 - Work moves one checkpoint at a time. A checkpoint is done when its results have been reviewed.
 - Pace: about 10 hours a week.
 

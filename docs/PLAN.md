@@ -66,7 +66,7 @@ The AI assistant acts as technical instructor, reviewer and troubleshooting guid
 - guides one checkpoint at a time, waits for the user's output, reviews it and helps fix problems;
 - moves on only after the user confirms the checkpoint.
 
-The AI assistant does not run commands, install packages, create repositories, modify files, run migrations, commit or push code, or change services on the user's behalf.
+The AI assistant does not run commands, install packages, create repositories, modify files, run migrations, commit or push code, or change services on the user's behalf, unless the user explicitly asks for a specific change.
 
 ### Engineering standards
 - Clean, modular code (MNT-01).
@@ -182,4 +182,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | Version | Date | Changes |
 |---|---|---|
 | 1.1 | 11 Dec 2026 | Baseline plan (Word document in `plan/`). |
-| 1.2 | 12 Dec 2026 | Moved to Markdown. Added sharing and the admin panel to the scope (from the SRS). Five more prototype screens. Ollama runs natively on Windows with a small CPU model chosen by benchmark (ADR-010). Figma for the prototype (ADR-011). Basic CI moved to Phase 3. Git repository created in Phase 1. Jira dropped; progress tracked in this file. Phase 1 complete. |
+| 1.2 | 12 Dec 2026 | Moved to Markdown. Added sharing and the admin panel to the scope (from the SRS). Five more prototype screens. Ollama runs natively on Windows with a small CPU model chosen by benchmark (ADR-010). Figma for the prototype (ADR-011). Basic CI moved to Phase 3. Git repository created in Phase 1. Jira dropped; progress tracked in this file. The AI assistant may make a specific change when the user explicitly asks. Phase 1 complete. |
