@@ -7,13 +7,14 @@ A private, self-hosted AI assistant that answers questions about your documents,
 ## Documents
 - [Development plan](docs/PLAN.md), v1.5 (the original v1.1 is in `plan/`)
 - [Prototype review](docs/PROTOTYPE.md)
-
-## Code
-- [`backend/`](backend/README.md): FastAPI backend. Setup and run commands are in its README.
-- [`prototype/`](prototype/): the approved clickable prototype (mock data only).
-- [`scripts/`](scripts/): developer scripts, such as the Ollama model benchmark.
-- [`compose.yaml`](compose.yaml): local services for development (PostgreSQL with pgvector). Copy `.env.example` to `.env` and set a password, then run `docker compose up -d`.
 - [Software Requirements Specification](docs/SRS.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE.md)
 - [Working agreement](docs/WORKING_AGREEMENT.md)
+
+## Code
+- [`backend/`](backend/README.md): FastAPI backend. Setup and run commands are in its README.
+- [`frontend/`](frontend/README.md): React web app. Setup and run commands are in its README.
+- [`prototype/`](prototype/): the approved clickable prototype (mock data only).
+- [`scripts/`](scripts/): developer scripts, such as the Ollama model benchmark.
+- [`compose.yaml`](compose.yaml): local services for development (PostgreSQL with pgvector). Copy `.env.example` to `.env` and set a password, then run `docker compose up -d`.

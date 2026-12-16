@@ -111,7 +111,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] Backend project (FastAPI): CPU-only PyTorch, module folders, health endpoint
 - [x] PostgreSQL + pgvector in Docker Compose; Docker Desktop memory capped at about 3 GB
 - [x] SQLAlchemy and Alembic, first migration
-- [ ] Frontend project in `frontend/` (Vite + React + TypeScript + shadcn/ui), reusing the prototype's components
+- [x] Frontend project in `frontend/` (Vite + React + TypeScript + shadcn/ui), reusing the prototype's components; `/api` dev proxy, API client, connection-check page
 - [ ] Development conventions and local workflow (`docs/CONTRIBUTING.md`, README)
 - [ ] Basic CI: lint and tests on every push
 
@@ -173,9 +173,9 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Frontend project in `frontend/`, connected to the API.
-2. Development conventions (`docs/CONTRIBUTING.md`).
-3. Basic CI: lint and tests on every push.
+1. Development conventions (`docs/CONTRIBUTING.md`).
+2. Basic CI: lint and tests on every push.
+3. Phase 4: backend foundation, starting with the API conventions and error format.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
