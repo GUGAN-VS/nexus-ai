@@ -1,0 +1,31 @@
+# Local services for development.
+#   Start:  docker compose up -d      Status: docker compose ps      Stop: docker compose stop
+#   docker compose down removes the containers but keeps the data. Adding -v also deletes the data.
+# Values like ${POSTGRES_PASSWORD} come from the .env file next to this one (copy .env.example).
+name: nexus-ai
+
+services:
+  db:
+    # PostgreSQL 17 with the pgvector extension included (ADR-003)
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexus}
+      POSTGRES_USER: ${POSTGRES_USER:-nexus}
+      # Compose stops with this message if the password isn't set
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file next to compose.yaml}
+    ports:
+      # Windows port : container port. Reachable from this computer only, not from the rest of the network.
+      # POSTGRES_PORT changes the Windows side if 5432 is taken or reserved on this machine.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # The database files live in a named volume, so they survive container restarts and rebuilds
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # "healthy" in docker compose ps means PostgreSQL accepts connections
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

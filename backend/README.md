@@ -14,11 +14,16 @@ copy .env.example .env
 ```
 PyTorch is installed first, from PyTorch's CPU-only package index. The next command then keeps that build instead of downloading another one (ADR-010).
 
+In `.env`, set `DATABASE_URL` to match the `.env` next to `compose.yaml`: the same user, password, database and port.
+
 ## Every time you work on the backend
+Start the database first, from the repository root: `docker compose up -d`. Then, from `backend`:
 ```
 .venv\Scripts\activate
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
+`alembic upgrade head` applies any new migrations. It's safe to run every time: already-applied migrations are skipped.
 - Health check: http://localhost:8000/api/health
 - Interactive API docs: http://localhost:8000/api/docs
 
@@ -30,11 +35,24 @@ pytest
 ruff check .
 ruff format --check .
 python scripts\check_embeddings.py
+python scripts\check_database.py
 ```
+
+## Database migrations (Alembic)
+Every change to the tables is a migration file in `alembic/versions/`, committed with the code (MNT-02). Never change tables by hand.
+```
+alembic upgrade head          apply all migrations
+alembic current               show which migration the database is at
+alembic history               list all migrations
+alembic downgrade -1          undo the last migration
+alembic revision --autogenerate -m "add users table" --rev-id 0002
+```
+`--autogenerate` drafts a migration by comparing the models with the database. Always read and correct the draft before applying it.
 
 ## Layout
 - `app/main.py`: creates the app and adds each module's routes.
-- `app/core/`: shared pieces (configuration, health; later the database and security).
+- `app/core/`: shared pieces (configuration, health and the database; later security).
+- `alembic/`: migration settings and the migrations themselves.
 - `app/modules/`: one folder per feature module (ARCHITECTURE §1.3).
 - `tests/`: Pytest tests.
 - `scripts/`: one-off developer scripts.

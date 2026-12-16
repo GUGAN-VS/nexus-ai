@@ -8,6 +8,10 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "pydantic-settings>=2.6",
+    # Database (ADR-007): SQLAlchemy 2.0, the psycopg 3 driver (binary build, no compiler needed), Alembic migrations
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.16",
     # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
     "torch>=2.5",
     "sentence-transformers>=3.3",
@@ -38,3 +42,12 @@ target-version = "py312"
 [tool.ruff.lint]
 # E/F: errors and likely bugs, I: import order, B: common pitfalls, UP: modern Python syntax
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Generated migrations import sqlalchemy even when a migration doesn't use it
+"alembic/versions/*" = ["F401"]
+
+[tool.ruff.lint.isort]
+# The alembic/ folder has the same name as the alembic package, so say which is which
+known-first-party = ["app"]
+known-third-party = ["alembic"]

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     environment: str = "development"
+    # No default: it contains a password. Code that needs the database reports a clear error if it's missing.
+    database_url: str = ""
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:1.7b"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"

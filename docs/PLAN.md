@@ -108,9 +108,9 @@ Must be reviewed and approved before Phase 3 starts. Mock data only: no API call
 ### Phase 3 – Development environment
 The Ollama benchmark comes first. It tests the riskiest assumption, that a local model is fast enough on this CPU-only machine (PRF-02), and its result can change the design.
 - [x] Ollama installed natively; model benchmark (`scripts/benchmark_ollama.py`); final model recorded in ADR-010 (`qwen3:1.7b`)
-- [ ] Backend project (FastAPI): CPU-only PyTorch, module folders, health endpoint
-- [ ] PostgreSQL + pgvector in Docker Compose; Docker Desktop memory capped at about 3 GB
-- [ ] SQLAlchemy and Alembic, first migration
+- [x] Backend project (FastAPI): CPU-only PyTorch, module folders, health endpoint
+- [x] PostgreSQL + pgvector in Docker Compose; Docker Desktop memory capped at about 3 GB
+- [x] SQLAlchemy and Alembic, first migration
 - [ ] Frontend project in `frontend/` (Vite + React + TypeScript + shadcn/ui), reusing the prototype's components
 - [ ] Development conventions and local workflow (`docs/CONTRIBUTING.md`, README)
 - [ ] Basic CI: lint and tests on every push
@@ -173,9 +173,9 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Backend project: virtual environment, FastAPI, CPU-only PyTorch, module folders, health endpoint and a first test.
-2. PostgreSQL + pgvector in Docker Compose.
-3. SQLAlchemy and Alembic, first migration.
+1. Frontend project in `frontend/`, connected to the API.
+2. Development conventions (`docs/CONTRIBUTING.md`).
+3. Basic CI: lint and tests on every push.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
