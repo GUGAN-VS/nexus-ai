@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.7 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.8 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -13,6 +13,7 @@ Nexus AI is a private, self-hosted AI document assistant for a small team. Users
 | [Database](DATABASE.md) | Schema and access rules |
 | [Working agreement](WORKING_AGREEMENT.md) | How work is done and when it counts as finished |
 | [Prototype review](PROTOTYPE.md) | What the approved prototype covers, and decisions from its review |
+| [API conventions](API.md) | Addresses, methods, JSON and the error format every endpoint follows |
 | [Contributing](CONTRIBUTING.md) | Running the app, branches, commit messages, code style, checks |
 
 ## 2. Technology decisions
@@ -118,7 +119,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] Basic CI: lint and tests on every pull request and on `main` (`.github/workflows/ci.yml`)
 
 ### Phase 4 – Backend foundation
-- [ ] API conventions and error format
+- [x] API conventions and error format (ADR-013, `docs/API.md`, `app/core/errors.py`)
 - [ ] Setup command for the first Admin
 - [ ] Sign-in, sign-out and sessions; lockout; password change
 - [ ] Admin user management, audit log, upload size setting
@@ -175,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Phase 4: backend foundation, starting with the API conventions and error format.
+1. Setup command for the first Admin, with the database groundwork it needs: the async engine, the `users` table, and a test database locally and in CI.
 2. Add the prototype review's password rules (at least 8 characters; 15-minute block after 5 failed sign-ins) to the SRS before building sign-in.
 
 ## 8. Success criteria
@@ -191,3 +192,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.5 | 12 Dec 2026 | Generative model chosen by benchmark: `qwen3:1.7b` with thinking off (ADR-010). |
 | 1.6 | 16 Dec 2026 | Day-to-day conventions in `docs/CONTRIBUTING.md`: branches and pull requests (squash merge) once CI exists, commit messages, code style, checks. Prettier added to format the frontend. |
 | 1.7 | 17 Dec 2026 | Phase 3 complete: basic CI with GitHub Actions. From now on, every change reaches `main` through a pull request after CI passes. Ruff pinned to one exact version, like Prettier. |
+| 1.8 | 17 Dec 2026 | API conventions and error format decided (ADR-013, `docs/API.md`). |

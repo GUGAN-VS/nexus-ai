@@ -5,11 +5,12 @@ A private, self-hosted AI assistant that answers questions about your documents,
 **Status:** Phase 4, backend foundation. The development environment and CI are ready (Phase 3), and the clickable prototype in `prototype/` is approved.
 
 ## Documents
-- [Development plan](docs/PLAN.md), v1.7 (the original v1.1 is in `plan/`)
+- [Development plan](docs/PLAN.md), v1.8 (the original v1.1 is in `plan/`)
 - [Prototype review](docs/PROTOTYPE.md)
 - [Software Requirements Specification](docs/SRS.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE.md)
+- [API conventions](docs/API.md)
 - [Working agreement](docs/WORKING_AGREEMENT.md)
 - [Contributing](docs/CONTRIBUTING.md): setup, the daily routine, branches, commits and checks
 

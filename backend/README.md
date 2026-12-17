@@ -51,7 +51,7 @@ alembic revision --autogenerate -m "add users table" --rev-id 0002
 
 ## Layout
 - `app/main.py`: creates the app and adds each module's routes.
-- `app/core/`: shared pieces (configuration, health and the database; later security).
+- `app/core/`: shared pieces (configuration, the error format, health and the database; later security).
 - `alembic/`: migration settings and the migrations themselves.
 - `app/modules/`: one folder per feature module (ARCHITECTURE §1.3).
 - `tests/`: Pytest tests.

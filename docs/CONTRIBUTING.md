@@ -128,6 +128,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks on a fresh Linux machine fo
 
 ## 6. Making changes
 - **Dependencies.** Everything must be free and open source. For the backend, add the package to `pyproject.toml` with a minimum version, then run `pip install -e ".[dev]"`. For the frontend, run `npm install <package>`, and commit `package.json` and `package-lock.json` together. Say why the package is needed in the commit message.
+- **API.** New endpoints follow [API.md](API.md): addresses, methods, JSON and the error format.
 - **Database.** Change tables only through an Alembic migration, committed with the code that needs it (MNT-02). See [backend/README.md](../backend/README.md).
 - **Configuration.** Add each new setting to `Settings` in `backend/app/core/config.py` and to `.env.example`, with a harmless placeholder value (SEC-05).
 - **Decisions.** Record any significant or hard-to-reverse choice as an ADR in [ARCHITECTURE.md](ARCHITECTURE.md) (MNT-05).

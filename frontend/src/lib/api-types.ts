@@ -6,6 +6,13 @@
  * so these types are a promise about the API, not a guarantee.
  */
 
+/** The body of every error response (backend/app/core/errors.py, docs/API.md) */
+export type ErrorResponse = {
+  code: string
+  detail: string
+  errors?: { field: string; message: string }[]
+}
+
 /** GET /api/health (backend/app/core/health.py) */
 export type HealthResponse = {
   status: "ok"
