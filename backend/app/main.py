@@ -6,6 +6,7 @@ Run it from the backend folder with:  uvicorn app.main:app --reload
 from fastapi import FastAPI
 
 from app.core.config import get_settings
+from app.core.errors import add_error_handlers
 from app.core.health import router as health_router
 
 
@@ -21,6 +22,9 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json" if show_docs else None,
     )
+
+    # Every error, including FastAPI's own, gets the same JSON shape (app/core/errors.py)
+    add_error_handlers(app)
 
     # Each module adds its routes here as it is built (Phase 4 onwards)
     app.include_router(health_router, prefix="/api")

@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.3 (approved) · **Date:** 12 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.4 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -147,7 +147,24 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
 - **Rejected:** Figma (ADR-011); a design canvas, whose screens would be thrown away because nothing carries over to code.
 - **Consequences:** The prototype is reviewed by running it locally. The frontend reuses its components and layouts by copying them. The prototype is frozen after approval, so only `frontend/` needs ongoing dependency updates.
 
+### ADR-013 API conventions and error format
+- **Status:** Accepted
+- **Context:**
+  - From Phase 4, every module adds endpoints, and the frontend has to handle all of them the same way.
+  - Errors must tell the user what to do next (USB-02), and must not reveal documents the user can't access (SEC-03).
+  - FastAPI's own errors come in two shapes: `detail` is a string for most errors and a list for validation errors. Its validation errors also send back the submitted values, passwords included.
+- **Decision:**
+  - The conventions in `docs/API.md`: everything under `/api` with no version number, plural collection names, PATCH for updates, `snake_case` JSON, UUIDs, UTC timestamps, lists wrapped in `items`, and Admin-only endpoints under `/api/admin/`.
+  - Every error has the body `{"code", "detail", "errors"?}`. Exception handlers in `app/core/errors.py` produce it for our own errors, FastAPI's errors and unexpected exceptions alike.
+- **Rejected:**
+  - The full RFC 9457 "problem details" format. It's a standard, but its `type` URIs and `title` would go unused here. Our shape keeps its `detail` field and adds a short code.
+  - A version prefix (`/api/v1`). There is one frontend, deployed together with the API, so two versions are never needed at once.
+  - `camelCase` JSON. It would need an alias on every Pydantic field, for no benefit.
+- **Consequences:**
+  - The frontend handles every endpoint's errors with one type, `ApiError`, and checks `code` rather than message text.
+  - Error codes are part of the API: once used, they don't change.
+  - Validation messages come from Pydantic, in English. The frontend validates first, so users rarely see them.
+
 ## 3. Decided in later phases
-- API conventions and error format (Phase 4)
 - Relevance threshold and prompt template (Phase 6)
 - Logging library (Phase 9)

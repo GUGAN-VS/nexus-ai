@@ -4,20 +4,30 @@
  *
  * Every request goes to a path under /api on the page's own origin. In development the
  * Vite dev server forwards it to FastAPI (see vite.config.ts); in production a reverse proxy does.
+ * The API's rules, including its error format, are in docs/API.md.
  */
 
-/** A failed API call. `status` is the HTTP status code, or 0 when no response arrived at all. */
-export class ApiError extends Error {
-  readonly status: number
+import type { ErrorResponse } from "@/lib/api-types"
 
-  constructor(message: string, status: number) {
+/** A failed API call. Its `message` is safe to show to the user. */
+export class ApiError extends Error {
+  /** The HTTP status code, or 0 when no response arrived at all. */
+  readonly status: number
+  /** A stable reason to check in code, e.g. "document_not_found" (docs/API.md). */
+  readonly code: string
+  /** For validation errors (422): a message for each invalid field, by field name. */
+  readonly fieldErrors: Record<string, string>
+
+  constructor(message: string, status: number, code: string, fieldErrors: Record<string, string> = {}) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    this.code = code
+    this.fieldErrors = fieldErrors
   }
 }
 
-type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+type Method = "GET" | "POST" | "PATCH" | "DELETE"
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
@@ -35,37 +45,38 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   } catch {
     // fetch rejects only when no HTTP response arrived: server down, network off, request blocked.
     // A response with an error status (404, 500...) does not reject; it is handled below.
-    throw new ApiError("Can't reach the server. Check your connection and try again.", 0)
+    throw new ApiError("Can't reach the server. Check your connection and try again.", 0, "network_error")
   }
 
-  if (!response.ok) throw new ApiError(await errorMessage(response), response.status)
+  if (!response.ok) throw await toApiError(response)
   if (response.status === 204) return undefined as T // 204 No Content: success with no body
   return (await response.json()) as T
 }
 
 /**
- * A message a person can act on. FastAPI puts the reason in `detail`: a string for errors
- * the backend raises on purpose, a list for request validation errors (422).
+ * Every error from our API has the same body: { code, detail, errors? } (docs/API.md).
+ * A response from something else, such as the dev proxy when the backend is down, may have no JSON body at all.
  */
-async function errorMessage(response: Response): Promise<string> {
+async function toApiError(response: Response): Promise<ApiError> {
   try {
-    const data: unknown = await response.json()
-    if (data && typeof data === "object" && "detail" in data && typeof data.detail === "string") {
-      return data.detail
+    const body = (await response.json()) as Partial<ErrorResponse>
+    if (typeof body.code === "string" && typeof body.detail === "string") {
+      const fieldErrors = Object.fromEntries((body.errors ?? []).map((error) => [error.field, error.message]))
+      return new ApiError(body.detail, response.status, body.code, fieldErrors)
     }
   } catch {
-    // The body wasn't JSON, or was empty. Fall back to a message based on the status.
+    // The body wasn't JSON, or was empty: it didn't come from our API.
   }
-  if (response.status >= 500) {
-    return "The server had a problem. Try again in a moment. If it keeps happening, tell your Admin."
-  }
-  return `The request failed (HTTP ${response.status}).`
+  const message =
+    response.status >= 500
+      ? "The server had a problem. Try again in a moment. If it keeps happening, tell your Admin."
+      : `The request failed (HTTP ${response.status}).`
+  return new ApiError(message, response.status, "unknown_error")
 }
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
-  put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
 }

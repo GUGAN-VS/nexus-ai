@@ -1,0 +1,80 @@
+# Nexus AI – API conventions
+
+**Version:** 1.0 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+
+The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
+
+## 1. Addresses
+- Everything is under `/api`, with no version number (`/api/v1`). The frontend and the API are built, tested and deployed together, so there is never an older frontend to keep working.
+- Collections are plural nouns, in lowercase, with hyphens between words: `/api/documents`, `/api/documents/{document_id}/shares`.
+- One item is its collection plus its ID: `/api/documents/{document_id}`. IDs are UUIDs (ADR-007).
+- Addresses never end with a slash.
+- An action that isn't create, read, update or delete is a verb after the item, called with POST: `POST /api/documents/{document_id}/retry`, `POST /api/auth/sign-in`.
+- Admin-only endpoints are under `/api/admin/`, for example `/api/admin/users`. One check on that prefix protects them all, and they're easy to spot in reviews and tests. Endpoints that other users can call never go there.
+
+## 2. Methods and success responses
+| Method | Used for | Success response |
+|---|---|---|
+| GET | Reading. It never changes anything. | 200 with the data |
+| POST | Creating an item | 201 with the new item |
+| POST | An action (`…/retry`, `…/sign-in`) | 200 with the result, or 204 with no body |
+| PATCH | Changing some fields of an item | 200 with the updated item |
+| DELETE | Deleting an item | 204 with no body |
+
+PUT isn't used: every update is a PATCH that sends only the fields that change.
+
+## 3. JSON
+- Field names use `snake_case`, as in Python and the database: `created_at`, `owner_id`. The frontend uses the same names, so nothing translates between the two.
+- IDs are UUID strings.
+- Dates and times are ISO 8601 in UTC: `"2026-12-17T09:30:00Z"`. The frontend shows them in the user's local time.
+- Values from a fixed set, such as a status or a role, are lowercase strings: `"ready"`, `"admin"`.
+- A value that isn't set is `null`. A list is never `null`: an empty list is `[]`.
+- Sizes are in bytes; the frontend formats them.
+- A list is wrapped in an object, `{"items": [...]}`, so fields such as a total can be added later without breaking the frontend. There is no paging in the MVP: the SRS expects up to 10 users, and documents in the hundreds.
+
+Streamed answers (ADR-008) are the one exception: `text/event-stream` instead of JSON. Errors found before the stream starts use the normal error format. An error during the stream is sent as an `error` event, with the same `code` and `detail`.
+
+## 4. Errors
+Every error response has the same body, whether the error comes from our code or from FastAPI:
+```json
+{"code": "document_not_found", "detail": "This document doesn't exist, or it isn't shared with you."}
+```
+- **`code`** is a stable reason in `snake_case`, for code to check. For example, the sign-in form tells a wrong password apart from a blocked account this way. Once a code is in use, it doesn't change.
+- **`detail`** is one or two sentences for a person: what went wrong and what to do next (USB-02). The frontend can show it as it is. It never contains tracebacks, SQL, file paths or other users' data.
+- **`errors`** is only present on validation errors (422), with one entry per invalid field: `{"field": "email", "message": "..."}`. Nested fields are joined with dots, such as `items.0.name`. Error responses never repeat the submitted values, so a password is never sent back.
+
+| Status | Default code | When |
+|---|---|---|
+| 400 | `bad_request` | The request can't be processed, e.g. a PDF that can't be read. |
+| 401 | `not_authenticated` | No session, or the session ended (expired, signed out, account deactivated: AUTH-03, AUTH-05). The frontend goes to the sign-in page. |
+| 403 | `permission_denied` | Signed in, but the role isn't allowed, e.g. a User calling `/api/admin/…`. |
+| 404 | `not_found` | The item doesn't exist, **or** the user isn't allowed to know it exists. A document the user can't access always returns 404, never 403 (SEC-03). |
+| 409 | `conflict` | The request clashes with the current state, e.g. an email address that's already used, or demoting the last Admin (ADM-06). |
+| 413 | `file_too_large` | An upload over the Admin's size limit (DOC-02, SET-01). |
+| 415 | `unsupported_file_type` | An upload that isn't a PDF or TXT file, judged by its content (DOC-02). |
+| 422 | `validation_error` | The request body, query or path doesn't pass validation. |
+| 429 | `too_many_attempts` | Sign-in is blocked after 5 failed attempts in a row (AUTH-09). The `Retry-After` header gives the seconds to wait. |
+| 500 | `internal_error` | Anything unexpected. The details go to the server log only. |
+| 503 | `service_unavailable` | Something the API depends on isn't running, e.g. Ollama. |
+
+A feature uses a more specific code where the frontend needs to tell cases apart, such as `invalid_credentials`, `email_taken` or `last_admin`. Each feature defines its own codes.
+
+**In the backend** (`app/core/errors.py`):
+- Report an error by raising an `AppError` subclass, from a route or a service: `raise NotFoundError("This document doesn't exist, or it isn't shared with you.", code="document_not_found")`. Don't raise FastAPI's `HTTPException`.
+- The table's 401, 403, 404 and 409 have classes already. The others are added with the feature that first needs them.
+- List the errors a route can return, so they appear in the API docs: `responses=error_responses(404, 409)`. Routes that take input also list 422. The docs then show our format instead of FastAPI's default.
+- Unexpected exceptions become a 500 response automatically, and Uvicorn logs the traceback.
+
+**In the frontend** (`src/lib/api.ts`):
+- `api.get(...)` and the other functions throw an `ApiError` with `status`, `code`, `message` (the `detail`) and `fieldErrors`.
+- Show `message` to the user. Check `code` in code, never the message text.
+- `code` is `network_error` (with `status` 0) when no response arrived. It's `unknown_error` when the response didn't come from our API, such as the dev proxy's 500 when the backend is stopped.
+
+## 5. Validation
+- The frontend checks input as the user types, for instant feedback (`src/lib/validation.ts`).
+- The backend checks everything again with Pydantic, because only the server can be trusted (SEC-02). When the two disagree, the backend's rules are the real ones.
+
+## 6. Sign-in and permissions
+- The session travels in an HttpOnly cookie (ADR-004), which the browser sends automatically to the same origin. Tokens never appear in JavaScript, URLs or logs.
+- Every endpoint except sign-in and the health check needs a signed-in user.
+- Permission checks happen in the service layer, so the API, the worker and other modules all get the same checks (SEC-02).

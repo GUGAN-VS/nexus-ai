@@ -55,6 +55,7 @@ src/
 ## Rules
 
 - Call the API only through `api` in `src/lib/api.ts`, never with `fetch` directly.
+- When a call fails, show the `ApiError`'s `message` to the user, and check its `code` in code, never the message text (`docs/API.md`).
 - Keep API paths relative (`/health`, not `http://127.0.0.1:8000/api/health`), so the same build works
   behind the dev proxy and behind the production reverse proxy.
 - No mock data here. The prototype keeps its mocks; this app shows only what the API returns.
