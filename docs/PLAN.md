@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.6 · **Date:** 16 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.7 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -107,7 +107,7 @@ Must be reviewed and approved before Phase 3 starts. Mock data only: no API call
 - [x] Loading, empty, success and error states on every screen
 - [x] Review and approval recorded in `docs/PROTOTYPE.md`
 
-### Phase 3 – Development environment
+### Phase 3 – Development environment ✅ (completed 17 Dec 2026)
 The Ollama benchmark comes first. It tests the riskiest assumption, that a local model is fast enough on this CPU-only machine (PRF-02), and its result can change the design.
 - [x] Ollama installed natively; model benchmark (`scripts/benchmark_ollama.py`); final model recorded in ADR-010 (`qwen3:1.7b`)
 - [x] Backend project (FastAPI): CPU-only PyTorch, module folders, health endpoint
@@ -115,7 +115,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] SQLAlchemy and Alembic, first migration
 - [x] Frontend project in `frontend/` (Vite + React + TypeScript + shadcn/ui), reusing the prototype's components; `/api` dev proxy, API client, connection-check page
 - [x] Development conventions and local workflow (`docs/CONTRIBUTING.md`, README); Prettier for the frontend, one Ruff configuration for all Python
-- [ ] Basic CI: lint and tests on every push
+- [x] Basic CI: lint and tests on every pull request and on `main` (`.github/workflows/ci.yml`)
 
 ### Phase 4 – Backend foundation
 - [ ] API conventions and error format
@@ -175,8 +175,8 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Basic CI: lint and tests on every push. From then on, work reaches `main` through pull requests.
-2. Phase 4: backend foundation, starting with the API conventions and error format.
+1. Phase 4: backend foundation, starting with the API conventions and error format.
+2. Add the prototype review's password rules (at least 8 characters; 15-minute block after 5 failed sign-ins) to the SRS before building sign-in.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -190,3 +190,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.4 | 12 Dec 2026 | Phase 2 complete: prototype approved (`docs/PROTOTYPE.md`). Passwords need at least 8 characters; sign-in is blocked for 15 minutes after 5 failed attempts. The AI assistant now writes the code and explains the concepts first; the user runs commands and commits. Ollama benchmark moved to the start of Phase 3. |
 | 1.5 | 12 Dec 2026 | Generative model chosen by benchmark: `qwen3:1.7b` with thinking off (ADR-010). |
 | 1.6 | 16 Dec 2026 | Day-to-day conventions in `docs/CONTRIBUTING.md`: branches and pull requests (squash merge) once CI exists, commit messages, code style, checks. Prettier added to format the frontend. |
+| 1.7 | 17 Dec 2026 | Phase 3 complete: basic CI with GitHub Actions. From now on, every change reaches `main` through a pull request after CI passes. Ruff pinned to one exact version, like Prettier. |

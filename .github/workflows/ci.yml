@@ -1,0 +1,82 @@
+# Continuous integration: runs the checks from docs/CONTRIBUTING.md §5 on a fresh Linux machine,
+# for every pull request and again on main after each merge.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # adds a "Run workflow" button on the repository's Actions tab
+
+# The workflow only needs to read the code, so its access token gets nothing more.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces, to save minutes.
+# Runs on main are never cancelled: each merge gets its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  python:
+    name: Python (Ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip # keeps downloaded packages between runs; the key changes when pyproject.toml does
+          cache-dependency-path: backend/pyproject.toml
+
+      # CPU-only PyTorch first, as on the development machine (ADR-010). The default build from PyPI
+      # includes the NVIDIA CUDA libraries: several GB that this project never uses.
+      - name: Install the backend
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+
+      # From the repository root, so Ruff checks backend/ and scripts/ (see ruff.toml).
+      - name: Ruff format
+        run: ruff format --check .
+
+      - name: Ruff lint
+        run: ruff check --output-format=github . # "github" shows each problem on the pull request's diff
+
+      # From Phase 4, tests need PostgreSQL: it will run here as a service container.
+      - name: Tests
+        working-directory: backend
+        run: pytest
+
+  frontend:
+    name: Frontend (Prettier, oxlint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Prettier
+        run: npm run format:check
+
+      - name: oxlint
+        run: npm run lint
+
+      - name: Type-check and build
+        run: npm run build
