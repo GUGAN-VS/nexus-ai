@@ -1,6 +1,6 @@
 # Contributing to Nexus AI
 
-**Version:** 1.1 · **Date:** 17 December 2026
+**Version:** 1.2 · **Date:** 17 December 2026
 
 How day-to-day work is done: running the app, branches, commits, code style and the checks to run before committing. When a piece of work counts as finished is in the [working agreement](WORKING_AGREEMENT.md).
 
@@ -116,6 +116,7 @@ Backend tests, in `backend`. The app reads `.env` from the current folder, so te
 ```
 pytest
 ```
+The database tests need PostgreSQL running. They use their own database, `nexus_test`, which they delete and recreate on every run, so they never touch your development data.
 Frontend, in `frontend`:
 ```
 npm run format
@@ -146,6 +147,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks on a fresh Linux machine fo
 | `docker compose up` fails with "access a socket in a way forbidden" on port 5432 | Another PostgreSQL is using the port. Set `POSTGRES_PORT=5433` in the root `.env`, and use the same port in `DATABASE_URL` in `backend/.env`. |
 | The editor shows "Cannot find type definition file for 'vite/client'" | The frontend's packages aren't installed. Run `npm ci` in `frontend`, then run **TypeScript: Restart TS Server** in VS Code. |
 | The connection check shows "API not reachable" with HTTP 500 | The backend isn't running, so Vite's proxy can't reach it. Start Uvicorn. |
+| `pytest` fails with "Can't reach PostgreSQL for the database tests" | The database isn't running. Start Docker Desktop, then run `docker compose up -d` in the root. |
+| A request fails with "Psycopg cannot use the 'ProactorEventLoop' to run in async mode" | Uvicorn was started without `--reload`. On Windows, `--reload` also makes Uvicorn use an event loop that psycopg supports. Start it with `uvicorn app.main:app --reload`. |
 | CI fails on a pull request, but the checks pass on your machine | On the pull request, open the failed check (**Details**) and read the step that failed. Common causes: a file that wasn't committed, or a last edit made after running the formatter. |
 | Docker uses most of the memory | The WSL limit isn't applied. `%UserProfile%\.wslconfig` must contain `[wsl2]` and `memory=3GB`. Then run `wsl --shutdown` and restart Docker Desktop. |
 

@@ -1,10 +1,23 @@
 """Database access (ADR-007): SQLAlchemy 2.0 with the psycopg 3 driver.
 
-Alembic and the worker (Phase 5) use the normal, synchronous engine created here.
-The API's asynchronous engine is added in Phase 4, together with the first endpoints that need it.
+An engine is a pool of open connections to PostgreSQL, which code borrows and gives back.
+There are two kinds, for the same database:
+- The API uses an asynchronous engine. While one request waits for PostgreSQL, the server works on others.
+- Alembic and the worker (Phase 5) use a normal, synchronous engine. They do one thing at a time anyway.
+The same postgresql+psycopg:// address works for both: create_async_engine switches psycopg to its async mode.
+
+Windows catch: psycopg's async mode can't run on Windows' default event loop (ProactorEventLoop).
+Uvicorn picks a compatible one (SelectorEventLoop) when started with --reload, and the tests choose one
+in tests/conftest.py. Linux, where the app runs in production, uses a compatible loop by default.
 """
 
-from sqlalchemy import Engine, MetaData, create_engine
+from collections.abc import AsyncIterator
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy import URL, DateTime, Engine, MetaData, Text, create_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import get_settings
@@ -21,9 +34,12 @@ NAMING_CONVENTION = {
 
 
 class Base(DeclarativeBase):
-    """Parent class of every table. Each module's models.py defines its tables as subclasses (Phase 4 onwards)."""
+    """Parent class of every table. Each module's models.py defines its tables as subclasses."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    # The column type used for each Python type in the models (docs/DATABASE.md §2):
+    # every str is TEXT, and every datetime is a timestamptz, which PostgreSQL stores in UTC.
+    type_annotation_map = {str: Text(), datetime: DateTime(timezone=True)}
 
 
 def database_url() -> str:
@@ -33,7 +49,34 @@ def database_url() -> str:
     return url
 
 
-def create_sync_engine() -> Engine:
-    # An engine keeps a small pool of open connections and reuses them.
+def create_sync_engine(url: str | URL | None = None) -> Engine:
+    """For Alembic and the worker. Connects to DATABASE_URL unless given another address, as the tests do."""
     # pool_pre_ping checks a connection still works before using it, e.g. after the database restarted.
-    return create_engine(database_url(), pool_pre_ping=True)
+    return create_engine(url if url is not None else database_url(), pool_pre_ping=True)
+
+
+def create_async_db_engine(url: str | URL | None = None) -> AsyncEngine:
+    """For the API. It's created when the server starts and closed when it stops (lifespan in app/main.py)."""
+    return create_async_engine(url if url is not None else database_url(), pool_pre_ping=True)
+
+
+def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    # expire_on_commit=False keeps an object's values readable after a commit. Otherwise SQLAlchemy would
+    # reload them on the next read, which async code can't do without an explicit await.
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """FastAPI dependency: each request gets its own session, closed when the request ends.
+
+    A session is one unit of work. It borrows a connection from the engine's pool, keeps track of the
+    objects it loads and changes, and writes the changes in one transaction on commit. Without a commit,
+    nothing is saved: closing the session rolls back.
+    """
+    session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
+    async with session_factory() as session:
+        yield session
+
+
+# A route that needs the database declares a parameter like `session: DbSession`.
+DbSession = Annotated[AsyncSession, Depends(get_db_session)]

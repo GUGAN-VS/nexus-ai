@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.0 (approved) · **Date:** 11 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.1 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -153,7 +153,7 @@ erDiagram
 ## 6. Constraints and indexes
 | Table | Constraints and indexes |
 |---|---|
-| users | Unique `email`. |
+| users | Unique `email`; CHECK `email = lower(email)`, so the same address can't be stored twice in different cases; CHECK on `role`. |
 | sessions | Unique `token_hash`; index on `user_id`. |
 | documents | Index on `owner_id`. |
 | document_shares | Index on `user_id` (for "Shared with me"). |

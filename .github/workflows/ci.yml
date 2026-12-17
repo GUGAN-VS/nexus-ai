@@ -23,6 +23,26 @@ jobs:
     name: Python (Ruff, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    # A service container: GitHub starts this PostgreSQL (the same image as compose.yaml) before the steps,
+    # and throws it away when the job ends. The tests create their own database in it (backend/tests/conftest.py).
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: nexus
+          POSTGRES_USER: nexus
+          # Not a secret: this database lives only inside the CI machine, for a few minutes, with no real data.
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        # The steps start only when PostgreSQL accepts connections
+        options: >-
+          --health-cmd "pg_isready -U nexus -d nexus"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v5
 
@@ -48,9 +68,11 @@ jobs:
       - name: Ruff lint
         run: ruff check --output-format=github . # "github" shows each problem on the pull request's diff
 
-      # From Phase 4, tests need PostgreSQL: it will run here as a service container.
+      # There's no backend/.env in CI, so the settings come from this environment variable instead
       - name: Tests
         working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://nexus:ci-only@localhost:5432/nexus
         run: pytest
 
   frontend:
