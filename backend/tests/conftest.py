@@ -130,3 +130,10 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     # ASGITransport hands requests straight to the app, in the test's own event loop: no server needed
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         yield client
+
+
+@pytest.fixture
+async def other_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """A second browser on the same app, e.g. for a second user signed in at the same time."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        yield client

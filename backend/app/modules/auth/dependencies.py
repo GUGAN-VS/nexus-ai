@@ -15,7 +15,7 @@ from fastapi import Depends, Request, Response
 
 from app.core.config import get_settings
 from app.core.database import DbSession
-from app.core.errors import NotAuthenticatedError
+from app.core.errors import NotAuthenticatedError, PermissionDeniedError
 from app.modules.auth.models import AuthSession
 from app.modules.auth.service import PasswordChangeRequiredError, find_session
 from app.modules.users.models import User
@@ -65,3 +65,13 @@ async def get_current_user(auth_session: CurrentSession) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_current_admin(user: CurrentUser) -> User:
+    """The signed-in user, who must be an Admin. Every route under /api/admin/ requires it (docs/API.md §1)."""
+    if user.role != "admin":
+        raise PermissionDeniedError()
+    return user
+
+
+CurrentAdmin = Annotated[User, Depends(get_current_admin)]
