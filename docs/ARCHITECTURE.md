@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.4 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.5 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -105,10 +105,10 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
 - **Status:** Accepted. Model chosen by benchmark on 12 Dec 2026: `qwen3:1.7b`.
 - **Context:** The machine check (11 Dec 2026) found an Intel Core i5-1335U (10 cores, 12 threads), 7.7 GB RAM, Intel UHD integrated graphics and no NVIDIA GPU. Answers are generated on the CPU, and memory is the tightest limit.
 - **Decision:**
-  - Run Ollama as the native Windows app, not in Docker. The API reaches it at `http://host.docker.internal:11434` from a container, or `http://localhost:11434` when run directly on Windows. The address is a setting.
+  - Run Ollama as the native Windows app, not in Docker. The API reaches it at `http://host.docker.internal:11434` from a container, or `http://127.0.0.1:11434` when run directly on Windows. The address is a setting.
   - Use `qwen3:1.7b` (1.7 billion parameters, 4-bit quantized) with thinking mode turned off (`think: false`) in every request. Thinking mode writes hundreds of hidden tokens before the answer, which is far too slow on a CPU.
   - Use a context window of 4,096 tokens (`num_ctx`).
-  - Keep prompts to about 1,500 tokens at most: up to 5 chunks plus recent messages. On this machine, the time to the first word is roughly the prompt's token count divided by 77, plus about 2 seconds.
+  - Keep prompts to about 1,500 tokens at most: up to 5 chunks plus recent messages. On this machine, the time to the first word is roughly the prompt's token count divided by 77, plus about 2 seconds. Most of those 2 seconds were a connection delay that the app avoids (see the note below the table).
 - **Benchmark (12 Dec 2026):** `scripts/benchmark_ollama.py`, Ollama 0.40.21, Docker Desktop closed. Prompt: rules, 5 passages, one earlier exchange and a question (about 1,100 tokens); temperature 0; 3 measured runs per model, each with a fresh prompt so Ollama's prompt cache can't help.
 
   | Model | RAM | Cold start | Reading speed | First token, median / worst | Writing speed | Answer quality |
@@ -116,6 +116,8 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
   | `llama3.2:3b` | 2.4 GB | 6.8 s | 44 tokens/s | 26.9 s / 29.0 s | 7.3 tokens/s | Correct; cited only one of its two facts |
   | `qwen3:1.7b` | 1.8 GB | 2.9 s | 77 tokens/s | 16.5 s / 17.8 s | 13.1 tokens/s | Correct; each fact cited to the right passage |
   | `llama3.2:1b` | 1.4 GB | 2.1 s | 60 tokens/s | 20.3 s / 21.6 s | 13.3 tokens/s | Copied the passage layout and cited a passage that doesn't support the claim |
+
+  **Note (17 Dec 2026):** the script connected to `localhost`. Windows tries that over IPv6 first, but Ollama listens on IPv4 only, so each measured request waited about 2 seconds before connecting. The first-token times above include that wait, so they are about 2 seconds too high for every model, and the choice doesn't change. Reading speed, writing speed and cold start are Ollama's own measurements and are unaffected. The script and the app now use `127.0.0.1`.
 
   All three replied "I couldn't find this in your documents" to a question the passages couldn't answer. Quality was checked on these two questions only; Phase 6 builds a full evaluation set (QLT-02, QLT-03).
 - **Why `qwen3:1.7b`:**

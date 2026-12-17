@@ -72,7 +72,7 @@ jobs:
       - name: Tests
         working-directory: backend
         env:
-          DATABASE_URL: postgresql+psycopg://nexus:ci-only@localhost:5432/nexus
+          DATABASE_URL: postgresql+psycopg://nexus:ci-only@127.0.0.1:5432/nexus
         run: pytest
 
   frontend:

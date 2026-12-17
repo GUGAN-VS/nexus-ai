@@ -17,7 +17,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     # No default: it contains a password. Code that needs the database reports a clear error if it's missing.
     database_url: str = ""
-    ollama_url: str = "http://localhost:11434"
+    # 127.0.0.1, not localhost: Ollama listens on IPv4 only, and Windows tries IPv6 first (a 2-second wait)
+    ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:1.7b"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
