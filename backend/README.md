@@ -14,7 +14,7 @@ copy .env.example .env
 ```
 PyTorch is installed first, from PyTorch's CPU-only package index. The next command then keeps that build instead of downloading another one (ADR-010).
 
-In `.env`, set `DATABASE_URL` to match the `.env` next to `compose.yaml`: the same user, password, database and port.
+In `.env`, set `DATABASE_URL` to match the `.env` next to `compose.yaml`: the same user, password, database and port. Keep `127.0.0.1` as the host, not `localhost`: on Windows, `localhost` makes every new connection wait about 2 seconds (see Contributing, Common problems).
 
 ## Every time you work on the backend
 Start the database first, from the repository root: `docker compose up -d`. Then, from `backend`:

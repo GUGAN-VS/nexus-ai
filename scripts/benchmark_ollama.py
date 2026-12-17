@@ -24,7 +24,9 @@ import urllib.error
 import urllib.request
 import uuid
 
-OLLAMA_URL = "http://localhost:11434"
+# 127.0.0.1, not localhost: Ollama listens on IPv4 only, and Windows tries IPv6 first, which added about
+# 2 seconds to every first-token time measured on 12 Dec 2026 (see the note in ADR-010).
+OLLAMA_URL = "http://127.0.0.1:11434"
 SHORTLIST = ["llama3.2:3b", "qwen3:1.7b", "llama3.2:1b"]
 
 # PRF-02 targets (provisional): first token within 30 s (P95), then at least 6 tokens a second
