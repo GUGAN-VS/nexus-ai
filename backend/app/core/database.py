@@ -42,6 +42,12 @@ class Base(DeclarativeBase):
     type_annotation_map = {str: Text(), datetime: DateTime(timezone=True)}
 
 
+# Every connection works in UTC. PostgreSQL stores a timestamptz in UTC, but gives it back in the
+# connection's time zone, which is the server's setting: UTC in Docker, but often local time (+05:30)
+# for a PostgreSQL installed on Windows. With UTC, times leave the API as "...Z" (docs/API.md §3).
+CONNECT_ARGS = {"options": "-c timezone=UTC"}
+
+
 def database_url() -> str:
     url = get_settings().database_url
     if not url:
@@ -52,12 +58,14 @@ def database_url() -> str:
 def create_sync_engine(url: str | URL | None = None) -> Engine:
     """For Alembic and the worker. Connects to DATABASE_URL unless given another address, as the tests do."""
     # pool_pre_ping checks a connection still works before using it, e.g. after the database restarted.
-    return create_engine(url if url is not None else database_url(), pool_pre_ping=True)
+    url = url if url is not None else database_url()
+    return create_engine(url, pool_pre_ping=True, connect_args=CONNECT_ARGS)
 
 
 def create_async_db_engine(url: str | URL | None = None) -> AsyncEngine:
     """For the API. It's created when the server starts and closed when it stops (lifespan in app/main.py)."""
-    return create_async_engine(url if url is not None else database_url(), pool_pre_ping=True)
+    url = url if url is not None else database_url()
+    return create_async_engine(url, pool_pre_ping=True, connect_args=CONNECT_ARGS)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

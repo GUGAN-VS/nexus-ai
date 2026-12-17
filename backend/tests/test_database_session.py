@@ -28,3 +28,8 @@ async def test_a_route_gets_a_session_on_the_configured_database(
 
     assert response.status_code == 200
     assert response.json()["database"].endswith("_test")
+
+
+async def test_connections_work_in_utc(db_session: AsyncSession) -> None:
+    """Times come back from PostgreSQL in UTC, whatever the server's own time zone is (app/core/database.py)."""
+    assert await db_session.scalar(text("SHOW timezone")) == "UTC"

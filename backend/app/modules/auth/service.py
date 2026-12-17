@@ -12,6 +12,7 @@ import asyncio
 import hashlib
 import math
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from functools import cache
 
@@ -161,6 +162,11 @@ async def find_session(db: AsyncSession, token: str) -> AuthSession | None:
 async def sign_out(db: AsyncSession, auth_session: AuthSession) -> None:
     await db.delete(auth_session)
     await db.commit()
+
+
+async def end_all_sessions(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Signs a user out everywhere, e.g. when they're deactivated (AUTH-03). The caller commits."""
+    await db.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
 
 
 async def change_password(

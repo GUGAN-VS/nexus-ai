@@ -7,13 +7,15 @@ On Windows, keep --reload: it also makes Uvicorn use an event loop that psycopg'
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from app.core.config import get_settings
 from app.core.database import create_async_db_engine, create_session_factory
 from app.core.errors import add_error_handlers
 from app.core.health import router as health_router
+from app.modules.auth.dependencies import get_current_admin
 from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
 
 
 @asynccontextmanager
@@ -48,6 +50,12 @@ def create_app() -> FastAPI:
     # Each module adds its routes here as it is built (Phase 4 onwards)
     app.include_router(health_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+
+    # Admin-only routes live under /api/admin. This one dependency makes every route below it require
+    # an Admin, so a route can't be left unprotected by mistake (docs/API.md §1).
+    admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_admin)])
+    admin_router.include_router(users_router)
+    app.include_router(admin_router)
     return app
 
 
