@@ -81,6 +81,14 @@ class ConflictError(AppError):
     detail = "This clashes with something that already exists. Refresh the page and try again."
 
 
+class TooManyAttemptsError(AppError):
+    """429: too many attempts in a short time. Pass a Retry-After header with the seconds to wait."""
+
+    status_code = 429
+    code = "too_many_attempts"
+    detail = "There were too many attempts. Wait a few minutes, then try again."
+
+
 def error_responses(*status_codes: int) -> dict[int | str, dict]:
     """Documents a route's possible errors in the API docs: `@router.get(..., responses=error_responses(404))`."""
     return {status: {"model": ErrorResponse, "description": HTTPStatus(status).phrase} for status in status_codes}
