@@ -1,6 +1,6 @@
 # Contributing to Nexus AI
 
-**Version:** 1.0 · **Date:** 16 December 2026
+**Version:** 1.1 · **Date:** 17 December 2026
 
 How day-to-day work is done: running the app, branches, commits, code style and the checks to run before committing. When a piece of work counts as finished is in the [working agreement](WORKING_AGREEMENT.md).
 
@@ -41,7 +41,7 @@ To stop, press Ctrl+C in both terminals, then run `docker compose stop` in the r
 | 11434 | Ollama |
 
 ## 2. Branches and pull requests
-This starts once CI exists (the next step of Phase 3). Until then, work is committed to `main` directly.
+Since 17 December 2026, every change reaches `main` through a pull request, after CI (`.github/workflows/ci.yml`) has checked it.
 
 - `main` always works: it builds and its tests pass. Don't commit to it directly.
 - Each piece of work, usually one checklist item in `docs/PLAN.md`, gets its own short-lived branch.
@@ -124,7 +124,7 @@ npm run build
 ```
 Then, in the root, run `git status` and read the list. It must never include `.env` files, `node_modules`, `dist` or `.venv`.
 
-CI runs the same checks on every push, but with `ruff format --check` and `npm run format:check`: these report unformatted files instead of fixing them. If the checks pass on your machine, they pass in CI.
+CI (`.github/workflows/ci.yml`) runs the same checks on a fresh Linux machine for every pull request, and again on `main` after each merge. It uses `ruff format --check` and `npm run format:check`, which report unformatted files instead of fixing them. Lint warnings count as failures, on your machine and in CI. If the checks pass on your machine, they pass in CI.
 
 ## 6. Making changes
 - **Dependencies.** Everything must be free and open source. For the backend, add the package to `pyproject.toml` with a minimum version, then run `pip install -e ".[dev]"`. For the frontend, run `npm install <package>`, and commit `package.json` and `package-lock.json` together. Say why the package is needed in the commit message.
@@ -145,6 +145,7 @@ CI runs the same checks on every push, but with `ruff format --check` and `npm r
 | `docker compose up` fails with "access a socket in a way forbidden" on port 5432 | Another PostgreSQL is using the port. Set `POSTGRES_PORT=5433` in the root `.env`, and use the same port in `DATABASE_URL` in `backend/.env`. |
 | The editor shows "Cannot find type definition file for 'vite/client'" | The frontend's packages aren't installed. Run `npm ci` in `frontend`, then run **TypeScript: Restart TS Server** in VS Code. |
 | The connection check shows "API not reachable" with HTTP 500 | The backend isn't running, so Vite's proxy can't reach it. Start Uvicorn. |
+| CI fails on a pull request, but the checks pass on your machine | On the pull request, open the failed check (**Details**) and read the step that failed. Common causes: a file that wasn't committed, or a last edit made after running the formatter. |
 | Docker uses most of the memory | The WSL limit isn't applied. `%UserProfile%\.wslconfig` must contain `[wsl2]` and `memory=3GB`. Then run `wsl --shutdown` and restart Docker Desktop. |
 
 ## 9. Editor (optional)

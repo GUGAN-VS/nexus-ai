@@ -1,6 +1,6 @@
 # Nexus AI – Working Agreement
 
-**Version:** 1.3 · **Date:** 16 December 2026
+**Version:** 1.4 · **Date:** 17 December 2026
 
 ## How we work
 - Work follows the phases in `docs/PLAN.md`, and progress is ticked off there.
@@ -24,6 +24,6 @@ When time is short, SRS priorities decide the order: Must first, then Should, th
 - Tests written and passing, locally and in CI. Design and documentation tasks are reviewed and approved instead.
 - Database changes made through an Alembic migration.
 - Screens include loading, empty and error states (USB-01, USB-02).
-- Merged to main through a pull request once CI exists (Phase 3); until then, committed to main directly.
+- Merged to main through a pull request, after CI passes.
 - Documentation updated when a decision, setup step or behaviour changed (ADR, README).
 - The item is ticked in `docs/PLAN.md`.
