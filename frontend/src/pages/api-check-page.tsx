@@ -8,9 +8,7 @@ import { ApiError, api } from "@/lib/api"
 import type { HealthResponse } from "@/lib/api-types"
 
 type Check =
-  | { state: "checking" }
-  | { state: "connected"; ms: number }
-  | { state: "failed"; message: string; status: number }
+  { state: "checking" } | { state: "connected"; ms: number } | { state: "failed"; message: string; status: number }
 
 /**
  * Temporary home page for Phase 3: shows whether the frontend can reach the API through the dev proxy.
@@ -93,7 +91,12 @@ export function ApiCheckPage() {
             Check again
           </Button>
           {/* A plain link, not a router Link: /api/docs is served by FastAPI, through the proxy. */}
-          <a href="/api/docs" target="_blank" rel="noreferrer" className={buttonVariants({ variant: "link", size: "sm" })}>
+          <a
+            href="/api/docs"
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "link", size: "sm" })}
+          >
             API docs
             <ExternalLinkIcon />
           </a>

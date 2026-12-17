@@ -1,0 +1,5 @@
+# Ruff settings for Python outside backend/, such as scripts/.
+# They reuse the backend's settings, so all Python in the repository follows one set of rules.
+# Ruff uses the configuration file nearest to each file, so files in backend/ use
+# backend/pyproject.toml directly. Run `ruff format .` and `ruff check .` from the root to check everything.
+extend = "backend/pyproject.toml"

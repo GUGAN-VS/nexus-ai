@@ -49,7 +49,11 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-lg border bg-muted/60 p-0.5", className)}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn("inline-flex rounded-lg border bg-muted/60 p-0.5", className)}
+    >
       {options.map((option) => {
         const selected = option.value === value
         return (

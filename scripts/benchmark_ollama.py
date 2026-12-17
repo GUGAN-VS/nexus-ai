@@ -129,9 +129,7 @@ def build_messages(question: str) -> list[dict]:
     # The unique first line stops Ollama from reusing its cache of the previous, identical prompt.
     # Without it, runs 2 and 3 would skip reading the prompt and look far faster than a real new question.
     system = f"Request {uuid.uuid4()}\n\n{SYSTEM_RULES}"
-    passages = "\n\n".join(
-        f"[{n}] {doc}, page {page}\n{text}" for n, (doc, page, text) in enumerate(PASSAGES, start=1)
-    )
+    passages = "\n\n".join(f"[{n}] {doc}, page {page}\n{text}" for n, (doc, page, text) in enumerate(PASSAGES, start=1))
     user = f"Passages:\n\n{passages}\n\nQuestion: {question}"
     return [{"role": "system", "content": system}, *HISTORY, {"role": "user", "content": user}]
 
@@ -266,7 +264,10 @@ def main() -> int:
         return 1
 
     print(f"Ollama {version}. Measured runs per model: {args.runs}.")
-    print(f"Target (PRF-02): first token within {MAX_FIRST_TOKEN_SECONDS:.0f} s, at least {MIN_TOKENS_PER_SECOND:.0f} tokens/s.")
+    print(
+        f"Target (PRF-02): first token within {MAX_FIRST_TOKEN_SECONDS:.0f} s, "
+        f"at least {MIN_TOKENS_PER_SECOND:.0f} tokens/s."
+    )
 
     rows, answers = [], []
     for model in args.models:

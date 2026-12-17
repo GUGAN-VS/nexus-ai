@@ -1,6 +1,6 @@
 # Nexus AI – Working Agreement
 
-**Version:** 1.2 · **Date:** 12 December 2026
+**Version:** 1.3 · **Date:** 16 December 2026
 
 ## How we work
 - Work follows the phases in `docs/PLAN.md`, and progress is ticked off there.
@@ -8,6 +8,7 @@
 - The developer runs every command (installs, Docker, migrations, tests), reviews the code and the results, and commits and pushes. Claude doesn't run commands or commit unless explicitly asked.
 - Work moves one checkpoint at a time. A checkpoint is done when its results have been reviewed.
 - Pace: about 10 hours a week.
+- Day-to-day conventions (running the app, branches, commit messages, code style, checks) are in `docs/CONTRIBUTING.md`.
 
 ## Priorities
 When time is short, SRS priorities decide the order: Must first, then Should, then Could.

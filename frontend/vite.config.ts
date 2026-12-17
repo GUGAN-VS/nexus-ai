@@ -1,19 +1,19 @@
-import { fileURLToPath, URL } from 'node:url'
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { fileURLToPath, URL } from "node:url"
+import tailwindcss from "@tailwindcss/vite"
+import react from "@vitejs/plugin-react"
+import { defineConfig } from "vite"
 
 // https://vite.dev/config/
 export default defineConfig({
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
+    apply: "serve",
   },
   plugins: [react(), tailwindcss()],
   resolve: {
     // Lets imports use "@/..." for anything under src/ (shadcn/ui relies on this)
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
   server: {
@@ -24,7 +24,7 @@ export default defineConfig({
     // 127.0.0.1 rather than localhost: Node can resolve localhost to the IPv6 address ::1,
     // and Uvicorn listens only on IPv4 by default.
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
+      "/api": "http://127.0.0.1:8000",
     },
   },
 })

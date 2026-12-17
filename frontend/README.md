@@ -31,8 +31,10 @@ http://127.0.0.1:8000 (see `vite.config.ts`), so the API docs are also at http:/
 ## Checks
 
 ```
-npm run build    # type-check with tsc, then build into dist/
-npm run lint     # oxlint
+npm run format         # Prettier: rewrite files into the standard layout
+npm run lint           # oxlint: likely bugs and React mistakes
+npm run build          # type-check with tsc, then build into dist/
+npm run format:check   # what CI runs: fails if any file isn't formatted
 ```
 
 ## Layout

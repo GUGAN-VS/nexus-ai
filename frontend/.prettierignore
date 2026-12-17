@@ -1,0 +1,5 @@
+# Prettier also skips everything in .gitignore (node_modules, dist).
+# npm writes the lock file; formatting it would only add noise.
+package-lock.json
+# shadcn/ui writes these files, and `npx shadcn add` would undo any reformatting.
+src/components/ui
