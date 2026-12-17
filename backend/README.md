@@ -40,6 +40,8 @@ It asks for an email, a full name and a password (typed twice and not shown). Ad
 
 Run it again whenever another Admin is needed, for example if every Admin has lost access. It works for anyone who can run commands on the server, so it needs no sign-in.
 
+To try signing in before the frontend has a sign-in page, use the API docs (http://localhost:8000/api/docs): open **POST /api/auth/sign-in**, choose **Try it out**, enter your email and password, and run it. The browser keeps the session cookie, so **GET /api/auth/me** then returns your account.
+
 ## Checks
 ```
 pytest

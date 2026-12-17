@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.database import create_async_db_engine, create_session_factory
 from app.core.errors import add_error_handlers
 from app.core.health import router as health_router
+from app.modules.auth.router import router as auth_router
 
 
 @asynccontextmanager
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
 
     # Each module adds its routes here as it is built (Phase 4 onwards)
     app.include_router(health_router, prefix="/api")
+    app.include_router(auth_router, prefix="/api")
     return app
 
 

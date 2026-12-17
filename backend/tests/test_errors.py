@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.errors import AppError, ConflictError, NotFoundError, error_responses
+from app.core.errors import ConflictError, NotFoundError, TooManyAttemptsError, error_responses
 from app.main import create_app
 
 
@@ -19,11 +19,6 @@ class ExampleForm(BaseModel):
         if not value.strip():
             raise ValueError("Enter a name.")
         return value
-
-
-class TooManyAttemptsError(AppError):
-    status_code = 429
-    code = "too_many_attempts"
 
 
 def build_app() -> FastAPI:

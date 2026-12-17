@@ -53,9 +53,10 @@ def test_create_admin_saves_an_admin_account(
             saved = connection.execute(text("SELECT email, full_name, role, password_hash FROM users")).one()
     finally:
         get_settings.cache_clear()
-        # This test doesn't use the session fixtures, so it empties the table itself
+        # This test doesn't use the session fixtures, so it empties the tables itself.
+        # CASCADE also empties the tables that point to users, such as sessions.
         with engine.begin() as connection:
-            connection.execute(text("TRUNCATE users"))
+            connection.execute(text("TRUNCATE users CASCADE"))
         engine.dispose()
 
     assert saved.email == "first.admin@example.com"

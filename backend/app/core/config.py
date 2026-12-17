@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:1.7b"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # How long a sign-in lasts (AUTH-05)
+    session_hours: int = 8
+    # Send the session cookie over HTTPS only. Turn on once HTTPS is set up (Phase 9, ADR-004).
+    session_cookie_secure: bool = False
 
 
 @lru_cache
