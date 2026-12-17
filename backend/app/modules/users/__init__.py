@@ -1,1 +1,1 @@
-"""User accounts managed by Admins, and the audit log of Admin actions (ADM-01 to ADM-08)."""
+"""User accounts, and the Admin's user management (ADM-01 to ADM-07)."""

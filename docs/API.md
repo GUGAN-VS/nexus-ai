@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.3 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.4 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -85,4 +85,5 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 - Temporary passwords (ADM-01, ADM-05) are made up in the browser and sent with the request. The Admin gives them to the person privately, who must replace them at the next sign-in. No response ever contains a password.
 - Deactivating a user or resetting their password signs them out at once. A reset also lifts a sign-in block (AUTH-09).
 - Admins can't change their own role, deactivate themselves or reset their own password there: 409 `own_account`. The last active Admin can't be demoted or deactivated: 409 `last_admin` (ADM-06).
+- `GET /api/admin/audit-entries` returns the latest 100 Admin actions, newest first (ADM-08). Each entry has `actor` and `target` (`{id, full_name}`, or `null`), an `action` such as `user.deactivated`, and `details`, such as `{"from": "user", "to": "admin"}` for a role change. An entry with no `actor` was made by the setup command. Only real changes are recorded: a request that sends the current values, or is refused, adds nothing.
 - Permission checks happen in the service layer, so the API, the worker and other modules all get the same checks (SEC-02).

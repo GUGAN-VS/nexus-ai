@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.5 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.6 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -38,7 +38,7 @@ flowchart LR
 5. The answer and its citations are saved to the conversation.
 
 ### 1.3 Modules
-auth · users · documents · sharing · processing · chat · settings (MNT-01). Modules call each other through Python service functions, never over HTTP. Each module owns its own tables.
+auth · users · audit · documents · sharing · processing · chat · settings (MNT-01). Modules call each other through Python service functions, never over HTTP. Each module owns its own tables.
 
 ## 2. Decision records
 

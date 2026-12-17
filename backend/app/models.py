@@ -4,5 +4,6 @@ Alembic (alembic/env.py) and the tests (tests/conftest.py) import this module.
 When a module gets a models.py, add it here.
 """
 
+import app.modules.audit.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
 import app.modules.users.models  # noqa: F401
