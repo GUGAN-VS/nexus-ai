@@ -31,6 +31,15 @@ Keep `--reload` on Windows. Besides restarting on code changes, it makes Uvicorn
 
 Stop the server with Ctrl+C. Leave the virtual environment with `deactivate`.
 
+## Admin accounts
+After the first `alembic upgrade head`, create the first Admin (AUTH-06):
+```
+python -m app.cli create-admin
+```
+It asks for an email, a full name and a password (typed twice and not shown). Admins create every other account in the app.
+
+Run it again whenever another Admin is needed, for example if every Admin has lost access. It works for anyone who can run commands on the server, so it needs no sign-in.
+
 ## Checks
 ```
 pytest
@@ -54,9 +63,10 @@ alembic revision --autogenerate -m "add users table" --rev-id 0002
 
 ## Layout
 - `app/main.py`: creates the app and adds each module's routes.
-- `app/core/`: shared pieces (configuration, the error format, health and the database; later security).
+- `app/core/`: shared pieces (configuration, the error format, health, the database and password hashing).
 - `app/modules/`: one folder per feature module (ARCHITECTURE §1.3).
 - `app/models.py`: imports every module's tables, for Alembic and the tests.
+- `app/cli.py`: server commands, such as `create-admin`.
 - `alembic/`: migration settings and the migrations themselves.
 - `tests/`: Pytest tests. `tests/conftest.py` sets up the test database.
 - `scripts/`: one-off developer scripts.

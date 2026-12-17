@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.9 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.10 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -120,7 +120,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 
 ### Phase 4 – Backend foundation
 - [x] API conventions and error format (ADR-013, `docs/API.md`, `app/core/errors.py`)
-- [ ] Setup command for the first Admin
+- [x] Setup command for the first Admin (`python -m app.cli create-admin`)
 - [ ] Sign-in, sign-out and sessions; lockout; password change
 - [ ] Admin user management, audit log, upload size setting
 - [ ] Document upload, listing and deletion
@@ -176,8 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Setup command for the first Admin: Argon2id password hashing and `python -m app.cli create-admin`. Its database groundwork is done: the async engine, the `users` table, and a test database locally and in CI.
-2. In the same pull request, add the prototype review's password rules (at least 8 characters; 15-minute block after 5 failed sign-ins) to the SRS.
+1. Sign-in, sign-out and sessions, with the lockout and password change (AUTH-01, AUTH-03 to AUTH-05, AUTH-07 to AUTH-10, ADR-004).
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -194,3 +193,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.7 | 17 Dec 2026 | Phase 3 complete: basic CI with GitHub Actions. From now on, every change reaches `main` through a pull request after CI passes. Ruff pinned to one exact version, like Prettier. |
 | 1.8 | 17 Dec 2026 | API conventions and error format decided (ADR-013, `docs/API.md`). |
 | 1.9 | 17 Dec 2026 | Database groundwork for Phase 4: the API's async engine, the `users` table (migration 0002), and database tests on a separate test database, locally and in CI. |
+| 1.10 | 17 Dec 2026 | Setup command for the first Admin, with Argon2id password hashing. The prototype review's password rules are in the SRS (v1.2: AUTH-09, AUTH-10). |

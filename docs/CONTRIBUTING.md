@@ -1,6 +1,6 @@
 # Contributing to Nexus AI
 
-**Version:** 1.2 · **Date:** 17 December 2026
+**Version:** 1.3 · **Date:** 17 December 2026
 
 How day-to-day work is done: running the app, branches, commits, code style and the checks to run before committing. When a piece of work counts as finished is in the [working agreement](WORKING_AGREEMENT.md).
 
@@ -13,6 +13,7 @@ Commands are for the Windows Command Prompt.
 2. In the repository root, copy `.env.example` to `.env` and set a password. If PostgreSQL is already installed on Windows, port 5432 is taken: set `POSTGRES_PORT=5433`.
 3. Set up the backend: [backend/README.md](../backend/README.md).
 4. Set up the frontend: [frontend/README.md](../frontend/README.md).
+5. With the database running and migrated, create your Admin account: `python -m app.cli create-admin` in `backend` (see [backend/README.md](../backend/README.md#admin-accounts)).
 
 ### Every day
 Start Docker Desktop, then:

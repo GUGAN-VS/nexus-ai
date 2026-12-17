@@ -1,7 +1,7 @@
 # Nexus AI – Software Requirements Specification
 
-**Version:** 1.1 (approved)
-**Date:** 11 December 2026
+**Version:** 1.2 (approved)
+**Date:** 17 December 2026
 **Based on:** Nexus AI Development Plan v1.1
 
 ## 1. Introduction
@@ -65,10 +65,11 @@ Priority: **M** = Must (MVP), **S** = Should (MVP if time allows), **C** = Could
 | AUTH-03 | Deactivated users cannot sign in, and any open session stops working on its next request. | M |
 | AUTH-04 | Users can sign out. | M |
 | AUTH-05 | Sessions expire after a configured period (default 8 hours). | M |
-| AUTH-06 | The first Admin account is created during installation by a setup command, not through the UI. | M |
+| AUTH-06 | The first Admin account is created during installation by a setup command, not through the UI. The same command can add another Admin later, for example if every Admin has lost access. | M |
 | AUTH-07 | Users can change their own password. | S |
 | AUTH-08 | Users must replace an Admin-set temporary password before using the app. | S |
-| AUTH-09 | Sign-in is temporarily blocked after 5 failed attempts in a row. | S |
+| AUTH-09 | Sign-in is blocked for 15 minutes after 5 failed attempts in a row. | S |
+| AUTH-10 | Passwords have at least 8 characters. | M |
 
 ### 3.2 User management – Admin (ADM)
 | ID | Requirement | P |
@@ -233,3 +234,5 @@ For an "other user", the document must behave as if it does not exist (SEC-03).
 | Q3 | Can Admins read users' conversations? | No (HIS-03). |
 | Q4 | What happens to a deactivated user's documents? | They stay, and existing shares keep working. Admins can delete them, or transfer them once SHR-06 exists. |
 | Q5 | Upper limit for the Admin upload-size setting? | 50 MB, to protect the local machine. |
+| Q6 | Password rules? | At least 8 characters (AUTH-10); sign-in blocked for 15 minutes after 5 failed attempts (AUTH-09). Decided in the prototype review, 12 Dec 2026. |
+| Q7 | How does anyone get back in if every Admin has lost access? | Someone with access to the server runs the setup command (AUTH-06) to add another Admin, who then resets the other accounts. |

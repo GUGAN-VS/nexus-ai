@@ -37,10 +37,10 @@ Every data screen has loading, empty, success and error states (USB-01, USB-02).
 ## 3. Decisions made in the review
 | Decision | Affects |
 |---|---|
-| Passwords need at least 8 characters. | AUTH-07, AUTH-08, ADM-01, ADM-05 |
+| Passwords need at least 8 characters. | AUTH-10; used by AUTH-07, AUTH-08, ADM-01, ADM-05 |
 | After 5 failed sign-in attempts in a row, sign-in is blocked for 15 minutes. | AUTH-09 |
 
-Both are carried into the SRS and the API when sign-in is built in Phase 4.
+Both are in the SRS since version 1.2 (AUTH-09, AUTH-10), and the backend enforces them from Phase 4.
 
 ## 4. Simplifications that the real app replaces
 - All data is in memory and resets when the page reloads.
