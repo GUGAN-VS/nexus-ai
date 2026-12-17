@@ -24,6 +24,8 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 `alembic upgrade head` applies any new migrations. It's safe to run every time: already-applied migrations are skipped.
+
+Keep `--reload` on Windows. Besides restarting on code changes, it makes Uvicorn use an event loop that psycopg's async mode supports. Without it, the first request that uses the database fails with "Psycopg cannot use the 'ProactorEventLoop'".
 - Health check: http://localhost:8000/api/health
 - Interactive API docs: http://localhost:8000/api/docs
 
@@ -37,6 +39,7 @@ ruff format --check .
 python scripts\check_embeddings.py
 python scripts\check_database.py
 ```
+The database tests need PostgreSQL running (`docker compose up -d`). They use their own database, named after yours with `_test` added (`nexus_test`). Each run deletes and recreates it, so your development data is never touched.
 
 ## Database migrations (Alembic)
 Every change to the tables is a migration file in `alembic/versions/`, committed with the code (MNT-02). Never change tables by hand.
@@ -52,7 +55,8 @@ alembic revision --autogenerate -m "add users table" --rev-id 0002
 ## Layout
 - `app/main.py`: creates the app and adds each module's routes.
 - `app/core/`: shared pieces (configuration, the error format, health and the database; later security).
-- `alembic/`: migration settings and the migrations themselves.
 - `app/modules/`: one folder per feature module (ARCHITECTURE §1.3).
-- `tests/`: Pytest tests.
+- `app/models.py`: imports every module's tables, for Alembic and the tests.
+- `alembic/`: migration settings and the migrations themselves.
+- `tests/`: Pytest tests. `tests/conftest.py` sets up the test database.
 - `scripts/`: one-off developer scripts.

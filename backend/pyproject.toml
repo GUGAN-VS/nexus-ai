@@ -8,8 +8,9 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "pydantic-settings>=2.6",
-    # Database (ADR-007): SQLAlchemy 2.0, the psycopg 3 driver (binary build, no compiler needed), Alembic migrations
-    "sqlalchemy>=2.0",
+    # Database (ADR-007): SQLAlchemy 2.0, the psycopg 3 driver (binary build, no compiler needed), Alembic migrations.
+    # The asyncio extra adds greenlet, which SQLAlchemy's async engine needs and no longer installs by default.
+    "sqlalchemy[asyncio]>=2.0",
     "psycopg[binary]>=3.2",
     "alembic>=1.16",
     # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
