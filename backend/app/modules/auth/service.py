@@ -1,4 +1,4 @@
-"""Sign-in, sign-out and sessions (AUTH-01, AUTH-03 to AUTH-05, AUTH-09, ADR-004).
+"""Sign-in, sign-out, sessions and password changes (AUTH-01, AUTH-03 to AUTH-05, AUTH-07 to AUTH-09, ADR-004).
 
 How a session works:
 1. Sign-in checks the password and creates a random token. The browser gets the token in a cookie;
@@ -20,8 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager
 
 from app.core.config import get_settings
-from app.core.errors import NotAuthenticatedError, PermissionDeniedError, TooManyAttemptsError
-from app.core.security import hash_password, verify_password
+from app.core.errors import AppError, NotAuthenticatedError, PermissionDeniedError, TooManyAttemptsError
+from app.core.security import check_new_password, hash_password, verify_password
 from app.modules.auth.models import AuthSession
 from app.modules.users.models import User
 
@@ -38,6 +38,24 @@ class InvalidCredentialsError(NotAuthenticatedError):
 class AccountDeactivatedError(PermissionDeniedError):
     code = "account_deactivated"
     detail = "Your account is deactivated. Ask your Admin to reactivate it."
+
+
+class PasswordChangeRequiredError(PermissionDeniedError):
+    """Signed in with a temporary password, which must be replaced first (AUTH-08)."""
+
+    code = "password_change_required"
+    detail = "You signed in with a temporary password. Choose your own password to continue."
+
+
+# 400, not 401: the user is signed in, and a 401 would make the frontend go to the sign-in page
+class WrongPasswordError(AppError):
+    code = "wrong_password"
+    detail = "Your current password is incorrect. Check it and try again."
+
+
+class PasswordUnchangedError(AppError):
+    code = "password_unchanged"
+    detail = "Choose a new password that's different from your current one."
 
 
 def hash_token(token: str) -> str:
@@ -62,15 +80,43 @@ def _blocked_error(until: datetime, now: datetime) -> TooManyAttemptsError:
     )
 
 
+async def _check_password(
+    db: AsyncSession, user: User, password: str, now: datetime, wrong_password_error: type[AppError]
+) -> None:
+    """Checks a user's password, with the lockout (AUTH-09). Sign-in and password changes both use it,
+    so a stolen session can't be used to guess the password either.
+
+    The user's row must be locked (FOR UPDATE), so two attempts at the same moment can't both read
+    4 failures and both write 5. A wrong password is committed before raising: the request fails,
+    but the failed attempt must be saved.
+    """
+    # While blocked, even the right password is refused. Otherwise the guessing could just carry on.
+    if user.locked_until is not None and user.locked_until > now:
+        raise _blocked_error(user.locked_until, now)
+
+    if await asyncio.to_thread(verify_password, user.password_hash, password):
+        user.failed_login_count = 0
+        user.locked_until = None
+        return
+
+    user.failed_login_count += 1
+    if user.failed_login_count < MAX_FAILED_SIGN_INS:
+        await db.commit()
+        raise wrong_password_error()
+    # The 5th failure in a row: block, and count from 0 again once the block ends
+    user.failed_login_count = 0
+    user.locked_until = now + LOCK_DURATION
+    await db.commit()
+    raise _blocked_error(user.locked_until, now)
+
+
 async def sign_in(db: AsyncSession, *, email: str, password: str) -> tuple[User, str]:
     """Checks the email and password, creates a session, and returns the user and the session's token.
 
-    Commits itself, also before raising for a wrong password: that failed attempt must be saved,
-    even though the request fails.
+    Commits itself, also before raising for a wrong password (see _check_password).
     """
     now = datetime.now(UTC)
-    # FOR UPDATE locks the user's row until the commit, so two attempts at the same moment
-    # can't both read 4 failures and both write 5.
+    # FOR UPDATE locks the user's row until the commit (see _check_password)
     user = await db.scalar(select(User).where(User.email == email.strip().lower()).with_for_update())
 
     if user is None:
@@ -79,27 +125,12 @@ async def sign_in(db: AsyncSession, *, email: str, password: str) -> tuple[User,
         await asyncio.to_thread(verify_password, _dummy_password_hash(), password)
         raise InvalidCredentialsError()
 
-    # While blocked, even the right password is refused. Otherwise the guessing could just carry on.
-    if user.locked_until is not None and user.locked_until > now:
-        raise _blocked_error(user.locked_until, now)
-
-    if not await asyncio.to_thread(verify_password, user.password_hash, password):
-        user.failed_login_count += 1
-        if user.failed_login_count < MAX_FAILED_SIGN_INS:
-            await db.commit()
-            raise InvalidCredentialsError()
-        # The 5th failure in a row: block sign-in, and count from 0 again once the block ends
-        user.failed_login_count = 0
-        user.locked_until = now + LOCK_DURATION
-        await db.commit()
-        raise _blocked_error(user.locked_until, now)
+    await _check_password(db, user, password, now, InvalidCredentialsError)
 
     # Only someone who knows the password learns that the account is deactivated (AUTH-03)
     if not user.is_active:
         raise AccountDeactivatedError()
 
-    user.failed_login_count = 0
-    user.locked_until = None
     user.last_login_at = now
     # Remove this user's expired sessions, so the table doesn't keep growing
     await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at <= now))
@@ -129,4 +160,28 @@ async def find_session(db: AsyncSession, token: str) -> AuthSession | None:
 
 async def sign_out(db: AsyncSession, auth_session: AuthSession) -> None:
     await db.delete(auth_session)
+    await db.commit()
+
+
+async def change_password(
+    db: AsyncSession, auth_session: AuthSession, *, current_password: str, new_password: str
+) -> None:
+    """Replaces the signed-in user's password (AUTH-07), including a temporary one (AUTH-08).
+
+    Signs the user out everywhere else: anyone who knew the old password and signed in with it
+    loses access. The session making this request stays signed in.
+    """
+    user = auth_session.user
+    now = datetime.now(UTC)
+    # Read the row again and lock it, for the lockout count (see _check_password)
+    await db.refresh(user, with_for_update=True)
+    await _check_password(db, user, current_password, now, WrongPasswordError)
+
+    check_new_password(new_password)  # the request already checked it; this keeps the rule in one place
+    if await asyncio.to_thread(verify_password, user.password_hash, new_password):
+        raise PasswordUnchangedError()
+
+    user.password_hash = await asyncio.to_thread(hash_password, new_password)
+    user.must_change_password = False
+    await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != auth_session.id))
     await db.commit()

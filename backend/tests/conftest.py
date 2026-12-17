@@ -17,13 +17,15 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import URL, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-# Every module's tables, so Base.metadata lists them all
-import app.models  # noqa: F401
+# Every module's tables, so Base.metadata lists them all. Imported as `from app import ...`, because
+# `import app.models` would create the name `app`, which the app fixture below uses.
+from app import models  # noqa: F401
 from app.core.database import Base, create_async_db_engine, create_session_factory, create_sync_engine, database_url
 from app.main import create_app
 
@@ -114,11 +116,17 @@ async def db_session(session_factory: async_sessionmaker[AsyncSession]) -> Async
 
 
 @pytest.fixture
-async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncClient]:
-    """Sends requests to the real app, connected to the test database. Keeps cookies, like a browser."""
+async def app(session_factory: async_sessionmaker[AsyncSession]) -> FastAPI:
+    """The real app, connected to the test database. A test can add routes of its own to it."""
     app = create_app()
     # The lifespan sets this when the server starts; here it points to the test database instead
     app.state.session_factory = session_factory
+    return app
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """Sends requests to the app. Keeps cookies, like a browser."""
     # ASGITransport hands requests straight to the app, in the test's own event loop: no server needed
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         yield client

@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.1 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.2 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -78,5 +78,7 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 - The session travels in an HttpOnly cookie (ADR-004), which the browser sends automatically to the same origin. Tokens never appear in JavaScript, URLs or logs.
 - `POST /api/auth/sign-in` sets the cookie `nexus_session`: HttpOnly, SameSite=Strict, limited to `/api`, and kept for as long as the session lasts (`SESSION_HOURS`, 8 by default: AUTH-05). `POST /api/auth/sign-out` removes it. `GET /api/auth/me` returns the signed-in user; the frontend calls it when it starts.
 - Sign-in errors: 401 `invalid_credentials` for a wrong email or password (the same answer for both, so nobody can find out which emails have accounts), 403 `account_deactivated` only when the password is right, and 429 `too_many_attempts` after 5 failed attempts in a row (AUTH-09).
+- `POST /api/auth/change-password` takes the current and the new password (AUTH-07). A wrong current password is a 400 `wrong_password`, not a 401, because the user is still signed in; it counts towards the same lockout as sign-in. The change signs the user out of their other sessions.
+- After signing in with a temporary password (`must_change_password` is true), every endpoint answers 403 `password_change_required`, except `/api/auth/me`, `/api/auth/change-password` and `/api/auth/sign-out` (AUTH-08).
 - Every endpoint except sign-in and the health check needs a signed-in user.
 - Permission checks happen in the service layer, so the API, the worker and other modules all get the same checks (SEC-02).

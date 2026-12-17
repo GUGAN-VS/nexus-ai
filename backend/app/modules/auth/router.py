@@ -1,4 +1,4 @@
-"""Sign-in endpoints: /api/auth/sign-in, /api/auth/sign-out and /api/auth/me.
+"""Sign-in endpoints: /api/auth/sign-in, /api/auth/sign-out, /api/auth/me and /api/auth/change-password.
 
 The docstrings below appear as descriptions in the API docs (/api/docs).
 """
@@ -8,8 +8,8 @@ from fastapi import APIRouter, Response
 from app.core.database import DbSession
 from app.core.errors import error_responses
 from app.modules.auth import service
-from app.modules.auth.dependencies import CurrentSession, CurrentUser, clear_session_cookie, set_session_cookie
-from app.modules.auth.schemas import SignedInUser, SignInRequest
+from app.modules.auth.dependencies import CurrentSession, clear_session_cookie, set_session_cookie
+from app.modules.auth.schemas import ChangePasswordRequest, SignedInUser, SignInRequest
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -35,6 +35,23 @@ async def sign_out(auth_session: CurrentSession, response: Response, db: DbSessi
 
 
 @router.get("/me", responses=error_responses(401))
-async def me(user: CurrentUser) -> SignedInUser:
-    """The signed-in user. The frontend calls this when it starts, to find out whether someone is signed in."""
-    return SignedInUser.model_validate(user)
+async def me(auth_session: CurrentSession) -> SignedInUser:
+    """The signed-in user. The frontend calls this when it starts, to find out whether someone is signed in.
+
+    Also works before a temporary password is replaced: `must_change_password` tells the frontend
+    to ask for a new one first (AUTH-08).
+    """
+    return SignedInUser.model_validate(auth_session.user)
+
+
+@router.post("/change-password", status_code=204, responses=error_responses(400, 401, 422, 429))
+async def change_password(body: ChangePasswordRequest, auth_session: CurrentSession, db: DbSession) -> None:
+    """Changes the signed-in user's password (AUTH-07), also to replace a temporary one (AUTH-08).
+
+    Signs the user out of their other sessions; this one stays signed in. Errors: 400 `wrong_password`
+    (the current password is wrong; it counts towards the lockout), 400 `password_unchanged`, 422 for a
+    new password that breaks the rules, 429 `too_many_attempts` (blocked after 5 wrong passwords in a row).
+    """
+    await service.change_password(
+        db, auth_session, current_password=body.current_password, new_password=body.new_password
+    )
