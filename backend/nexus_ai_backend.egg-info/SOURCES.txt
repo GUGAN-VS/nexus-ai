@@ -1,6 +1,7 @@
 README.md
 pyproject.toml
 app/__init__.py
+app/cli.py
 app/main.py
 app/models.py
 app/core/__init__.py
@@ -8,6 +9,7 @@ app/core/config.py
 app/core/database.py
 app/core/errors.py
 app/core/health.py
+app/core/security.py
 app/modules/__init__.py
 app/modules/auth/__init__.py
 app/modules/chat/__init__.py
@@ -17,13 +19,17 @@ app/modules/settings/__init__.py
 app/modules/sharing/__init__.py
 app/modules/users/__init__.py
 app/modules/users/models.py
+app/modules/users/service.py
 nexus_ai_backend.egg-info/PKG-INFO
 nexus_ai_backend.egg-info/SOURCES.txt
 nexus_ai_backend.egg-info/dependency_links.txt
 nexus_ai_backend.egg-info/requires.txt
 nexus_ai_backend.egg-info/top_level.txt
+tests/test_cli.py
 tests/test_database_session.py
 tests/test_errors.py
 tests/test_health.py
 tests/test_migrations.py
+tests/test_security.py
+tests/test_users_service.py
 tests/test_users_table.py

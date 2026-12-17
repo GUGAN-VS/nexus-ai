@@ -6,11 +6,15 @@ Values marked server_default are filled in by PostgreSQL when a row is inserted.
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from sqlalchemy import CheckConstraint, ForeignKey, false, func, text, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+
+# The two roles (SRS §2.1). Code that sets a role uses this type, so an editor flags a misspelling.
+Role = Literal["admin", "user"]
 
 
 class User(Base):

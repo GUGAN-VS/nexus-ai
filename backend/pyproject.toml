@@ -13,6 +13,8 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0",
     "psycopg[binary]>=3.2",
     "alembic>=1.16",
+    # Password hashing with Argon2id (SEC-01, ADR-004)
+    "argon2-cffi>=23.1",
     # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
     "torch>=2.5",
     "sentence-transformers>=3.3",
