@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
 from app.core.security import check_new_password, hash_password
+from app.modules.audit import service as audit
 from app.modules.auth.service import end_all_sessions
 from app.modules.users.models import Role, User
 
@@ -99,6 +100,8 @@ async def create_user(
     # Read the row back, including the values PostgreSQL filled in (such as created_at), so nothing
     # has to be loaded later: async code can't load a value without an explicit await
     await db.refresh(user)
+    # No created_by means the setup command, which the log shows as having no actor
+    audit.record(db, actor_id=created_by, action="user.created", target_user_id=user.id, details={"role": role})
     return user
 
 
@@ -134,6 +137,7 @@ async def update_user(
     """Changes a user's role (ADM-04) or activates and deactivates them (ADM-03). Commits.
 
     `actor` is the Admin making the change. None means "leave as it is".
+    Each change is recorded in the audit log (ADM-08).
     """
     user = await _get_user_for_update(db, user_id)
     if user.id == actor.id:
@@ -143,12 +147,26 @@ async def update_user(
     if losing_admin:
         await _ensure_another_active_admin(db, user)
 
-    if role is not None:
+    # Only real changes are made and recorded: sending the current value changes nothing
+    if role is not None and role != user.role:
+        audit.record(
+            db,
+            actor_id=actor.id,
+            action="user.role_changed",
+            target_user_id=user.id,
+            details={"from": user.role, "to": role},
+        )
         user.role = role
-    if is_active is False and user.is_active:
-        # Deactivated users are signed out at once (AUTH-03). Their documents and shares stay (ADM-07).
-        await end_all_sessions(db, user.id)
-    if is_active is not None:
+    if is_active is not None and is_active != user.is_active:
+        if not is_active:
+            # Deactivated users are signed out at once (AUTH-03). Their documents and shares stay (ADM-07).
+            await end_all_sessions(db, user.id)
+        audit.record(
+            db,
+            actor_id=actor.id,
+            action="user.reactivated" if is_active else "user.deactivated",
+            target_user_id=user.id,
+        )
         user.is_active = is_active
     await db.commit()
     return user
@@ -168,4 +186,6 @@ async def reset_password(db: AsyncSession, actor: User, user_id: uuid.UUID, temp
     user.locked_until = None
     # Whoever was signed in with the old password is signed out
     await end_all_sessions(db, user.id)
+    # The entry says that a reset happened. The temporary password is never stored, not even here.
+    audit.record(db, actor_id=actor.id, action="user.password_reset", target_user_id=user.id)
     await db.commit()

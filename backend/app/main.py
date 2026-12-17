@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.database import create_async_db_engine, create_session_factory
 from app.core.errors import add_error_handlers
 from app.core.health import router as health_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.dependencies import get_current_admin
 from app.modules.auth.router import router as auth_router
 from app.modules.users.router import router as users_router
@@ -55,6 +56,7 @@ def create_app() -> FastAPI:
     # an Admin, so a route can't be left unprotected by mistake (docs/API.md §1).
     admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_admin)])
     admin_router.include_router(users_router)
+    admin_router.include_router(audit_router)
     app.include_router(admin_router)
     return app
 

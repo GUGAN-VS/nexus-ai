@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.1 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.2 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -18,7 +18,8 @@ erDiagram
   document_chunks |o--o{ message_citations : "cited by"
   conversations ||--o{ conversation_documents : "limited to"
   documents ||--o{ conversation_documents : "selected in"
-  users ||--o{ audit_log : performs
+  users |o--o{ audit_entries : performs
+  users |o--o{ audit_entries : "is the subject of"
 
   users {
     uuid id PK
@@ -116,23 +117,27 @@ erDiagram
     uuid updated_by FK
     timestamptz updated_at
   }
-  audit_log {
+  audit_entries {
     bigint id PK
-    uuid actor_id FK
+    uuid actor_id FK "null for the setup command"
     text action "e.g. user.deactivated"
-    text target_type
-    uuid target_id
-    jsonb details
+    uuid target_user_id FK "null if not about an account"
+    jsonb details "e.g. a role change's from and to"
     timestamptz created_at
   }
 ```
 
-`conversation_documents` supports CHT-08 and `audit_log` supports ADM-08 (both Should). Their migrations can be added when those features are built.
+`conversation_documents` supports CHT-08 (Should). Its migration is added when that feature is built.
+
+`audit_entries` is the audit log (ADM-08, migration 0004):
+- Rows are only added. The app never changes or deletes an entry.
+- An entry points to the account it's about through `target_user_id`, a real foreign key. A type column plus an ID that could point to any table would be more general, but no foreign key can check it. A settings change (SET-01) has no target.
+- `action` has no CHECK constraint, unlike other fixed value lists: each feature adds actions, and the `AuditAction` type in the code lists them.
 
 ## 2. Conventions
 - Table names are plural snake_case. Timestamps are `timestamptz`, stored in UTC.
 - Fixed value lists (role, status) are `text` columns with a CHECK constraint, not PostgreSQL enum types, which are awkward to change with Alembic.
-- Primary keys are UUIDs (ADR-007), except `audit_log` (append-only, never used in URLs) and `app_settings` (a single row).
+- Primary keys are UUIDs (ADR-007), except `audit_entries` (append-only, never used in URLs) and `app_settings` (a single row).
 - There is no separate table for a document's full text: the chunks hold all extracted text.
 
 ## 3. Deleting
