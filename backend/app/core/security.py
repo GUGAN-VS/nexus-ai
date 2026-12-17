@@ -7,8 +7,11 @@ stolen copy of the database impractical. Each hash also contains a random salt, 
 same password get different hashes.
 """
 
+from typing import Annotated
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from pydantic import AfterValidator
 
 # Decided in the prototype review (AUTH-10). The frontend checks the same rule (frontend/src/lib/validation.ts).
 MIN_PASSWORD_LENGTH = 8
@@ -25,6 +28,11 @@ def check_new_password(password: str) -> str:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"Use at least {MIN_PASSWORD_LENGTH} characters.")
     return password
+
+
+# A request field that must follow the password rules, e.g. `new_password: NewPassword`.
+# A password that breaks them gets a 422 with the reason under that field (docs/API.md §4).
+NewPassword = Annotated[str, AfterValidator(check_new_password)]
 
 
 def hash_password(password: str) -> str:

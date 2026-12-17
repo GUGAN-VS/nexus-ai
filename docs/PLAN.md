@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.11 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.12 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -121,7 +121,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 ### Phase 4 – Backend foundation
 - [x] API conventions and error format (ADR-013, `docs/API.md`, `app/core/errors.py`)
 - [x] Setup command for the first Admin (`python -m app.cli create-admin`)
-- [ ] Sign-in, sign-out and sessions; lockout; password change
+- [x] Sign-in, sign-out and sessions; lockout; password change (`app/modules/auth`)
 - [ ] Admin user management, audit log, upload size setting
 - [ ] Document upload, listing and deletion
 - [ ] Sharing and revoking access
@@ -176,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Password change, and the forced change after an Admin sets a temporary password (AUTH-07, AUTH-08). Sign-in, sign-out, sessions and the lockout are done (AUTH-01, AUTH-03 to AUTH-05, AUTH-09).
+1. Admin user management (ADM-01 to ADM-07): list, create, deactivate and reactivate users, change roles, reset passwords; then the audit log (ADM-08) and the upload size setting (SET-01).
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -195,3 +195,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.9 | 17 Dec 2026 | Database groundwork for Phase 4: the API's async engine, the `users` table (migration 0002), and database tests on a separate test database, locally and in CI. |
 | 1.10 | 17 Dec 2026 | Setup command for the first Admin, with Argon2id password hashing. The prototype review's password rules are in the SRS (v1.2: AUTH-09, AUTH-10). |
 | 1.11 | 17 Dec 2026 | Sign-in, sign-out and server-side sessions in an HttpOnly cookie, with the 15-minute block after 5 failed attempts (`sessions` table, migration 0003). |
+| 1.12 | 17 Dec 2026 | Password change and the forced change of a temporary password (AUTH-07, AUTH-08). Every password check counts towards the lockout. Sign-in is complete. |
