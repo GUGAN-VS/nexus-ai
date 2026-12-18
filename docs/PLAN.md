@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.14 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.15 · **Date:** 17 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -122,7 +122,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] API conventions and error format (ADR-013, `docs/API.md`, `app/core/errors.py`)
 - [x] Setup command for the first Admin (`python -m app.cli create-admin`)
 - [x] Sign-in, sign-out and sessions; lockout; password change (`app/modules/auth`)
-- [ ] Admin user management, audit log, upload size setting
+- [x] Admin user management, audit log, upload size setting (`app/modules/users`, `audit`, `settings`)
 - [ ] Document upload, listing and deletion
 - [ ] Sharing and revoking access
 - [ ] Access-control tests
@@ -176,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. The upload size setting (SET-01): the Admin sets the maximum upload size, 20 MB by default, from 1 to 50 MB. A change goes in the audit log.
+1. Document upload, listing and deletion (DOC-01 to DOC-05): the `documents` table, files saved to the file storage volume (ADR-006), the file type checked by content (415) and the size limit (413). Text extraction and the rest of processing come in Phase 5.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -198,3 +198,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.12 | 17 Dec 2026 | Password change and the forced change of a temporary password (AUTH-07, AUTH-08). Every password check counts towards the lockout. Sign-in is complete. |
 | 1.13 | 17 Dec 2026 | Admin user management (ADM-01 to ADM-07) under `/api/admin/users`: list, create, deactivate and reactivate, change role, reset password. Every database connection now works in UTC. |
 | 1.14 | 17 Dec 2026 | Audit log of Admin actions (ADM-08) in a new `audit` module: `audit_entries` table (migration 0004) and `/api/admin/audit-entries`. |
+| 1.15 | 18 Dec 2026 | Upload size setting (SET-01, SET-02): `app_settings` table (migration 0005), `GET /api/settings` and `PATCH /api/admin/settings`. Admin user management, audit log and upload size setting are complete. |

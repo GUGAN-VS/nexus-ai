@@ -16,6 +16,8 @@ from app.core.health import router as health_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.dependencies import get_current_admin
 from app.modules.auth.router import router as auth_router
+from app.modules.settings.router import admin_router as settings_admin_router
+from app.modules.settings.router import router as settings_router
 from app.modules.users.router import router as users_router
 
 
@@ -51,12 +53,14 @@ def create_app() -> FastAPI:
     # Each module adds its routes here as it is built (Phase 4 onwards)
     app.include_router(health_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    app.include_router(settings_router, prefix="/api")
 
     # Admin-only routes live under /api/admin. This one dependency makes every route below it require
     # an Admin, so a route can't be left unprotected by mistake (docs/API.md §1).
     admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_admin)])
     admin_router.include_router(users_router)
     admin_router.include_router(audit_router)
+    admin_router.include_router(settings_admin_router)
     app.include_router(admin_router)
     return app
 

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 from app.modules.users.models import User
 
-# Every kind of entry, named "<what>.<what happened>". The upload size setting (SET-01) will add its own.
+# Every kind of entry, named "<what>.<what happened>".
 # Unlike a role, this list grows with each feature, so the database has no CHECK for it: this type is the list.
 AuditAction = Literal[
     "user.created",
@@ -22,6 +22,7 @@ AuditAction = Literal[
     "user.deactivated",
     "user.reactivated",
     "user.password_reset",
+    "settings.changed",
 ]
 
 

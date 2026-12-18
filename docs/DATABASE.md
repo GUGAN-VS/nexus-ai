@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.2 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.3 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -114,7 +114,7 @@ erDiagram
   app_settings {
     smallint id PK "always 1"
     int max_upload_mb "default 20, allowed 1 to 50"
-    uuid updated_by FK
+    uuid updated_by FK "the Admin who last changed it"
     timestamptz updated_at
   }
   audit_entries {
@@ -133,6 +133,8 @@ erDiagram
 - Rows are only added. The app never changes or deletes an entry.
 - An entry points to the account it's about through `target_user_id`, a real foreign key. A type column plus an ID that could point to any table would be more general, but no foreign key can check it. A settings change (SET-01) has no target.
 - `action` has no CHECK constraint, unlike other fixed value lists: each feature adds actions, and the `AuditAction` type in the code lists them.
+
+`app_settings` holds the settings Admins change (SET-01, migration 0005), in at most one row (CHECK `id = 1`). The row is created the first time an Admin changes a setting; until then, the defaults in the code apply (20 MB). So migrations hold no data, and an empty table can't break the app.
 
 ## 2. Conventions
 - Table names are plural snake_case. Timestamps are `timestamptz`, stored in UTC.
