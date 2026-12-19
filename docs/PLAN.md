@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.17 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.18 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -125,7 +125,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] Admin user management, audit log, upload size setting (`app/modules/users`, `audit`, `settings`)
 - [x] Document upload, listing and deletion (`app/modules/documents`; Shared with me comes with sharing)
 - [x] Sharing and revoking access (`app/modules/sharing`)
-- [ ] Access-control tests
+- [x] Access-control tests (`backend/tests/test_access_control.py`)
 
 ### Phase 5 – Document processing
 - [ ] Worker and job queue
@@ -176,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Access-control tests (SEC-06): one place that proves a user can't list, open, delete or manage another user's unshared documents, through every endpoint. Searching and citing are added in Phase 6. This completes Phase 4.
+1. Phase 5 starts with the worker and job queue (ADR-005): the `processing_jobs` table, a job for every upload, and a worker process that claims jobs with `SELECT … FOR UPDATE SKIP LOCKED`.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -201,3 +201,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.15 | 18 Dec 2026 | Upload size setting (SET-01, SET-02): `app_settings` table (migration 0005), `GET /api/settings` and `PATCH /api/admin/settings`. Admin user management, audit log and upload size setting are complete. |
 | 1.16 | 19 Dec 2026 | Document upload, listing and deletion (DOC-01 to DOC-05): `documents` table (migration 0006), files streamed to disk and checked by content and size (ADR-014). |
 | 1.17 | 19 Dec 2026 | Sharing and revoking access (SHR-01 to SHR-05): `document_shares` table (migration 0007), the Shared with me list, and `GET /api/users` for the share picker. |
+| 1.18 | 19 Dec 2026 | Access-control tests (SEC-06): every endpoint for one document, tried by the owner, a viewer, another user, an Admin and someone signed out. Phase 4 complete. |

@@ -2,10 +2,10 @@
 
 A private, self-hosted AI assistant that answers questions about your documents, with citations to the source passages. It runs entirely on local, open-source models.
 
-**Status:** Phase 4, backend foundation. The development environment and CI are ready (Phase 3), and the clickable prototype in `prototype/` is approved.
+**Status:** Phase 5, document processing. The backend foundation is done (Phase 4): sign-in, Admin user management, the audit log, the upload limit, documents and sharing, with access-control tests. The clickable prototype in `prototype/` is approved.
 
 ## Documents
-- [Development plan](docs/PLAN.md), v1.17 (the original v1.1 is in `plan/`)
+- [Development plan](docs/PLAN.md), v1.18 (the original v1.1 is in `plan/`)
 - [Prototype review](docs/PROTOTYPE.md)
 - [Software Requirements Specification](docs/SRS.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
