@@ -13,13 +13,15 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0",
     "psycopg[binary]>=3.2",
     "alembic>=1.16",
+    # pgvector's column type for SQLAlchemy (ADR-003). Version 0.5 reads vectors back as plain lists.
+    "pgvector>=0.5",
     # Password hashing with Argon2id (SEC-01, ADR-004)
     "argon2-cffi>=23.1",
     # Text from PDF files, page by page (ADR-009). The crypto extra opens PDFs encrypted with AES that need no password.
     "pypdf[crypto]>=7.4",
     # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
     "torch>=2.5",
-    "sentence-transformers>=3.3",
+    "sentence-transformers>=6.3",
     # The embedding model's tokenizer, to count tokens when chunking (ADR-009), and the download of its file.
     # Both come with sentence-transformers already; listed because the code uses them directly.
     "tokenizers>=0.20",

@@ -39,7 +39,7 @@ python -m app.worker
 ```
 It logs each document it processes. Without it, uploads stay at status Uploaded, and the worker picks them up whenever it starts. Ctrl+C stops it after the current document.
 
-The first document it processes needs an internet connection: the worker downloads the embedding model's tokenizer from Hugging Face, which it uses to count tokens. Hugging Face keeps the file in `%USERPROFILE%\.cache\huggingface`, and the worker works offline from then on. The tests download it too, the first time.
+When it starts, the worker loads the embedding model (all-MiniLM-L6-v2), which takes about 20 seconds. The first time, it needs an internet connection: it downloads the model (about 90 MB) and its tokenizer from Hugging Face, which keeps them in `%USERPROFILE%\.cache\huggingface`. It works offline from then on. The tests download them too, the first time; only `tests/test_embeddings.py` loads the real model, the other tests use a stand-in.
 
 ## Admin accounts
 After the first `alembic upgrade head`, create the first Admin (AUTH-06):

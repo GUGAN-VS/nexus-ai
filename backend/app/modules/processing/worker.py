@@ -16,6 +16,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core import embeddings
 from app.core.config import get_settings
 from app.modules.documents import storage
 from app.modules.documents.models import Document
@@ -70,24 +71,29 @@ def claim_next_job(session_factory: SessionFactory) -> ClaimedJob | None:
         return ClaimedJob(job.id, document.id, document.storage_key, document.content_type)
 
 
-def process(job: ClaimedJob) -> list[Chunk]:
-    """Turns the document into chunks of text (PRC-03 to PRC-05). Raises ProcessingError if it can't.
+def process(job: ClaimedJob) -> tuple[list[Chunk], list[list[float]]]:
+    """Turns the document into chunks of text and their embeddings (PRC-03 to PRC-06), in the same order.
 
-    Their embeddings (PRC-06) are the last step still to come.
+    Raises ProcessingError if it can't.
     """
     path = storage.path_for(job.storage_key)
     if not path.is_file():
         raise ProcessingError("The uploaded file is missing. Delete this document and upload it again.")
+    model_name = get_settings().embedding_model
     pages = extraction.extract_pages(path, job.content_type)
-    chunks = chunking.split_into_chunks(pages, chunking.load_tokenizer(get_settings().embedding_model))
+    chunks = chunking.split_into_chunks(pages, chunking.load_tokenizer(model_name))
+    vectors = embeddings.load_embedder(model_name)([chunk.content for chunk in chunks])
     logger.info("Document %s: %s pages with text, %s chunks", job.document_id, len(pages), len(chunks))
-    return chunks
+    return chunks, vectors
 
 
-def finish_job(session_factory: SessionFactory, job: ClaimedJob, chunks: list[Chunk]) -> None:
-    """Saves the chunks, and marks the job succeeded and the document Ready (PRC-02), all in one transaction.
+def finish_job(
+    session_factory: SessionFactory, job: ClaimedJob, chunks: list[Chunk], vectors: list[list[float]]
+) -> None:
+    """Saves the chunks with their embeddings, and marks the job succeeded and the document Ready (PRC-02).
 
-    Either everything is saved or nothing is: a document is never Ready with only some of its chunks.
+    All in one transaction: either everything is saved or nothing is, so a document is never Ready with
+    only some of its chunks.
     """
     now = datetime.now(UTC)
     with session_factory() as db:
@@ -108,8 +114,9 @@ def finish_job(session_factory: SessionFactory, job: ClaimedJob, chunks: list[Ch
                         "page_number": chunk.page_number,
                         "content": chunk.content,
                         "token_count": chunk.token_count,
+                        "embedding": vector,
                     }
-                    for index, chunk in enumerate(chunks)
+                    for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
                 ],
             )
         db.execute(update(ProcessingJob).where(ProcessingJob.id == job.id).values(status="succeeded", finished_at=now))
@@ -148,8 +155,9 @@ def run_next_job(session_factory: SessionFactory) -> bool:
 
     logger.info("Processing document %s (job %s)", job.document_id, job.id)
     try:
+        chunks, vectors = process(job)
         # Saving is inside the try too: if it fails, the document fails, instead of staying Processing
-        finish_job(session_factory, job, process(job))
+        finish_job(session_factory, job, chunks, vectors)
     except ProcessingError as error:
         # The error that caused it, if any, is kept with the job, but not shown to the owner
         details = f"{error} ({error.__cause__!r})" if error.__cause__ else str(error)

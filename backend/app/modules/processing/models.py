@@ -8,10 +8,12 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.core.embeddings import DIMENSIONS
 
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
 
@@ -71,3 +73,5 @@ class DocumentChunk(Base):
     content: Mapped[str]
     # Counted with the embedding model's tokenizer, without the 2 tokens the model adds
     token_count: Mapped[int]
+    # The chunk's meaning, as the embedding model's 384 numbers (PRC-06, ADR-003). pgvector's vector type.
+    embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSIONS))

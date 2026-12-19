@@ -26,8 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 # Every module's tables, so Base.metadata lists them all. Imported as `from app import ...`, because
 # `import app.models` would create the name `app`, which the app fixture below uses.
 from app import models  # noqa: F401
+from app.core import embeddings
 from app.core.config import get_settings
 from app.core.database import Base, create_async_db_engine, create_session_factory, create_sync_engine, database_url
+from app.core.embeddings import DIMENSIONS, Embed
 from app.main import create_app
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -199,3 +201,18 @@ def build_pdf(pages: list[str]) -> bytes:
 def make_pdf() -> Callable[[list[str]], bytes]:
     """Makes real PDFs for tests: make_pdf(["Page one.", "", "Page three."]). See build_pdf."""
     return build_pdf
+
+
+def fake_embed(texts: list[str]) -> list[list[float]]:
+    """Stands in for the embedding model, which takes about 15 seconds to load.
+
+    Each embedding starts with its text's length, so a test can tell which text an embedding belongs to.
+    """
+    return [[float(len(text))] + [0.0] * (DIMENSIONS - 1) for text in texts]
+
+
+@pytest.fixture
+def fake_embedder(monkeypatch: pytest.MonkeyPatch) -> Embed:
+    """Makes the worker use fake_embed instead of the real model (tests/test_embeddings.py tests that one)."""
+    monkeypatch.setattr(embeddings, "load_embedder", lambda model_name: fake_embed)
+    return fake_embed
