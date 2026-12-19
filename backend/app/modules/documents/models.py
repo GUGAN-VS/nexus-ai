@@ -12,7 +12,7 @@ from app.modules.users.models import User
 
 # The file types Nexus AI reads (DOC-01), as MIME types
 ContentType = Literal["application/pdf", "text/plain"]
-# Uploaded -> Processing -> Ready or Failed (PRC-02). Documents stay Uploaded until the worker exists (Phase 5).
+# Uploaded -> Processing -> Ready or Failed (PRC-02). The worker moves a document along (app/modules/processing).
 DocumentStatus = Literal["uploaded", "processing", "ready", "failed"]
 
 

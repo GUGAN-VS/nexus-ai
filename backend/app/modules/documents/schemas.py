@@ -30,7 +30,7 @@ class DocumentDetails(BaseModel):
     owner: DocumentOwner
     # When it was uploaded
     created_at: datetime
-    # When processing finished; null until then
+    # When it became Ready; null until then
     processed_at: datetime | None
 
 

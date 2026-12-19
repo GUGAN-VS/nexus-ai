@@ -1,6 +1,6 @@
 # Contributing to Nexus AI
 
-**Version:** 1.5 · **Date:** 19 December 2026
+**Version:** 1.6 · **Date:** 19 December 2026
 
 How day-to-day work is done: running the app, branches, commits, code style and the checks to run before committing. When a piece of work counts as finished is in the [working agreement](WORKING_AGREEMENT.md).
 
@@ -22,7 +22,8 @@ Start Docker Desktop, then:
 |---|---|---|
 | Repository root | `docker compose up -d` | Runs in the background |
 | `backend` (terminal 1) | `.venv\Scripts\activate`, then `alembic upgrade head`, then `uvicorn app.main:app --reload` | Yes |
-| `frontend` (terminal 2) | `npm run dev` | Yes |
+| `backend` (terminal 2) | `.venv\Scripts\activate`, then `python -m app.worker` (processes uploads) | Yes |
+| `frontend` (terminal 3) | `npm run dev` | Yes |
 
 Open http://localhost:5173. Ollama runs in the background as a Windows app; the app needs it from Phase 6.
 
@@ -31,7 +32,7 @@ After `git pull`, catch up with whatever changed:
 - `frontend/package-lock.json` changed: `npm ci`.
 - New files in `backend/alembic/versions/`: `alembic upgrade head`.
 
-To stop, press Ctrl+C in both terminals, then run `docker compose stop` in the root. The database keeps its data. Never run `docker compose down -v` unless you mean to delete the database: `-v` removes its volume.
+To stop, press Ctrl+C in each terminal, then run `docker compose stop` in the root. The database keeps its data. Never run `docker compose down -v` unless you mean to delete the database: `-v` removes its volume.
 
 ### Ports
 | Port | Service |

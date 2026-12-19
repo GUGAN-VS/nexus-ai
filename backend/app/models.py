@@ -7,6 +7,7 @@ When a module gets a models.py, add it here.
 import app.modules.audit.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
 import app.modules.documents.models  # noqa: F401
+import app.modules.processing.models  # noqa: F401
 import app.modules.settings.models  # noqa: F401
 import app.modules.sharing.models  # noqa: F401
 import app.modules.users.models  # noqa: F401

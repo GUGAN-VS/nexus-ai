@@ -1,0 +1,138 @@
+"""The worker's job loop (ADR-005): claim the oldest queued job, process its document, record the result.
+
+The worker runs as its own process (app/worker.py), so heavy processing never slows the API down. It uses
+a normal, synchronous database connection (ADR-007): it does one document at a time, and has nothing else
+to do while it waits. Each step uses its own short transaction, so nothing stays locked while a document
+is processed, which can take a while.
+"""
+
+import logging
+import threading
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.modules.documents import storage
+from app.modules.documents.models import Document
+from app.modules.processing.models import ProcessingJob
+
+logger = logging.getLogger(__name__)
+
+# How long to wait before looking again, when there's nothing to do
+POLL_SECONDS = 2.0
+# What the owner sees when something unforeseen goes wrong. The details go to the log and the job.
+UNEXPECTED_FAILURE = "Processing failed unexpectedly. Retry it, and if it fails again, tell your Admin."
+
+SessionFactory = sessionmaker[Session]
+
+
+class ProcessingError(Exception):
+    """A document can't be processed, for a reason its owner can act on. The message is shown to them (PRC-08)."""
+
+
+@dataclass(frozen=True)
+class ClaimedJob:
+    """What processing needs to know about a job, copied out of the database session that claimed it."""
+
+    id: uuid.UUID
+    document_id: uuid.UUID
+    storage_key: str
+    content_type: str
+
+
+def claim_next_job(session_factory: SessionFactory) -> ClaimedJob | None:
+    """Takes the oldest queued job, and marks it running and its document Processing. None if there's none.
+
+    FOR UPDATE locks the job's row until the commit. SKIP LOCKED makes another worker skip a locked row
+    instead of waiting for it, so two workers never take the same job (docs/DATABASE.md §5).
+    """
+    with session_factory() as db:
+        query = (
+            select(ProcessingJob)
+            .where(ProcessingJob.status == "queued")
+            .order_by(ProcessingJob.created_at)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        job = db.scalar(query)
+        if job is None:
+            return None
+        # It exists: deleting it would delete this job too, which has to wait for the lock
+        document = db.get_one(Document, job.document_id)
+        job.status = "running"
+        job.started_at = datetime.now(UTC)
+        document.status = "processing"
+        db.commit()
+        return ClaimedJob(job.id, document.id, document.storage_key, document.content_type)
+
+
+def process(job: ClaimedJob) -> None:
+    """Turns the document into searchable chunks (PRC-03 to PRC-06). Raises ProcessingError if it can't.
+
+    Phase 5 fills this in step by step. For now it only checks that the file is there.
+    """
+    if not storage.path_for(job.storage_key).is_file():
+        raise ProcessingError("The uploaded file is missing. Delete this document and upload it again.")
+
+
+def finish_job(
+    session_factory: SessionFactory, job: ClaimedJob, *, failure: str | None = None, error_message: str | None = None
+) -> None:
+    """Records the result: the job succeeded and the document is Ready, or both failed (PRC-02).
+
+    `failure` is the reason the owner sees; `error_message` the technical one, kept with the job.
+    UPDATE statements rather than loaded objects: if the document was deleted meanwhile, they simply
+    change nothing.
+    """
+    now = datetime.now(UTC)
+    with session_factory() as db:
+        db.execute(
+            update(ProcessingJob)
+            .where(ProcessingJob.id == job.id)
+            .values(status="failed" if failure else "succeeded", error_message=error_message, finished_at=now)
+        )
+        if failure:
+            document_values = {"status": "failed", "failure_reason": failure}
+        else:
+            document_values = {"status": "ready", "failure_reason": None, "processed_at": now}
+        db.execute(update(Document).where(Document.id == job.document_id).values(**document_values))
+        db.commit()
+
+
+def run_next_job(session_factory: SessionFactory) -> bool:
+    """Runs one job, if there is one. Returns whether there was."""
+    job = claim_next_job(session_factory)
+    if job is None:
+        return False
+
+    logger.info("Processing document %s (job %s)", job.document_id, job.id)
+    try:
+        process(job)
+    except ProcessingError as error:
+        logger.info("Document %s failed: %s", job.document_id, error)
+        finish_job(session_factory, job, failure=str(error), error_message=str(error))
+    except Exception as error:
+        # A bug, or something nobody foresaw. The traceback goes to the log, the error to the job.
+        logger.exception("Processing document %s failed unexpectedly", job.document_id)
+        finish_job(session_factory, job, failure=UNEXPECTED_FAILURE, error_message=repr(error))
+    else:
+        logger.info("Document %s is ready", job.document_id)
+        finish_job(session_factory, job)
+    return True
+
+
+def run(session_factory: SessionFactory, stop: threading.Event) -> None:
+    """Runs jobs until `stop` is set. When there's nothing to do, it looks again every POLL_SECONDS."""
+    while not stop.is_set():
+        try:
+            worked = run_next_job(session_factory)
+        except OperationalError:
+            # The database is unreachable, e.g. restarting. Keep trying instead of stopping the worker.
+            logger.warning("Can't reach the database. Trying again in %s seconds.", POLL_SECONDS)
+            worked = False
+        if not worked:
+            stop.wait(POLL_SECONDS)

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFoundError, PermissionDeniedError
 from app.modules.documents import storage
 from app.modules.documents.models import Document
+from app.modules.processing import service as processing_service
 from app.modules.settings import service as settings_service
 from app.modules.sharing.models import DocumentShare
 from app.modules.users.models import User
@@ -55,7 +56,10 @@ def _in_library_of(user: User) -> ColumnElement[bool]:
 async def upload_document(
     db: AsyncSession, owner: User, *, filename: str, chunks: AsyncIterator[bytes], size_hint: int | None
 ) -> Document:
-    """Saves an uploaded file and creates its document, with status Uploaded (DOC-01, DOC-02). Commits."""
+    """Saves an uploaded file, and creates its document (status Uploaded) and its processing job. Commits.
+
+    DOC-01, DOC-02, PRC-01: the worker processes it in the background.
+    """
     filename = clean_filename(filename)
     content_type = storage.content_type_for(filename)
     # The limit when the upload starts: a later change applies to new uploads only (SET-02)
@@ -75,6 +79,7 @@ async def upload_document(
         )
         db.add(document)
         await db.flush()
+        processing_service.enqueue(db, document.id)
         # Read back the values PostgreSQL filled in, and the owner
         await db.refresh(document)
         await db.commit()
