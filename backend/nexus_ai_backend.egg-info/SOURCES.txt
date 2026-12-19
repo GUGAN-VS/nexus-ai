@@ -8,6 +8,7 @@ app/worker.py
 app/core/__init__.py
 app/core/config.py
 app/core/database.py
+app/core/embeddings.py
 app/core/errors.py
 app/core/health.py
 app/core/security.py
@@ -65,6 +66,7 @@ tests/test_chunking.py
 tests/test_cli.py
 tests/test_database_session.py
 tests/test_documents.py
+tests/test_embeddings.py
 tests/test_errors.py
 tests/test_extraction.py
 tests/test_health.py

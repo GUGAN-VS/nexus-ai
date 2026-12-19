@@ -14,8 +14,10 @@ from types import FrameType
 
 from sqlalchemy.orm import sessionmaker
 
+from app.core import embeddings
+from app.core.config import get_settings
 from app.core.database import create_sync_engine
-from app.modules.processing import worker
+from app.modules.processing import chunking, worker
 
 logger = logging.getLogger("app.worker")
 
@@ -38,6 +40,12 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     session_factory = sessionmaker(engine, expire_on_commit=False)
+
+    # Now rather than at the first document, which would wait for it. The first time, they're downloaded.
+    logger.info("Loading the embedding model...")
+    model_name = get_settings().embedding_model
+    chunking.load_tokenizer(model_name)
+    embeddings.load_embedder(model_name)
 
     logger.info("Worker started. Waiting for documents to process.")
     try:

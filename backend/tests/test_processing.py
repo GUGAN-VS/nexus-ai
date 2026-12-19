@@ -1,7 +1,8 @@
-"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01, PRC-02, PRC-05, PRC-07.
+"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01 to PRC-07.
 
 The worker is synchronous, so these async tests call its functions directly. That's fine here: while a
-worker function runs, the test simply waits for it.
+worker function runs, the test simply waits for it. A stand-in replaces the embedding model, which is
+slow to load (tests/conftest.py).
 """
 
 import uuid
@@ -17,13 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import create_sync_engine
+from app.core.embeddings import DIMENSIONS, Embed
 from app.modules.processing import extraction, worker
 from app.modules.processing.chunking import Chunk
 from app.modules.processing.models import DocumentChunk, ProcessingJob
 from app.modules.users.models import User
 from app.modules.users.service import create_user
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("fake_embedder")]
 
 PASSWORD = "the right password"
 
@@ -111,6 +113,10 @@ async def test_the_worker_makes_a_queued_document_ready(
     assert job.started_at <= job.finished_at
     # Its chunks are saved: short pages are one chunk each, with their page numbers
     assert await chunks(db_session) == [(0, 1, "Page one."), (1, 3, "Page three.")]
+    # Each with its own embedding, which for the stand-in model starts with the text's length
+    query = select(DocumentChunk.content, DocumentChunk.embedding).order_by(DocumentChunk.chunk_index)
+    for content, embedding in await db_session.execute(query):
+        assert (len(embedding), embedding[0]) == (DIMENSIONS, len(content))
     # Nothing left to do
     assert worker.run_next_job(worker_sessions) is False
 
@@ -221,9 +227,9 @@ async def test_a_failure_while_saving_fails_the_document(
     monkeypatch: pytest.MonkeyPatch,
     pdf: bytes,
 ) -> None:
-    def chunk_the_database_refuses(job: worker.ClaimedJob) -> list[Chunk]:
+    def chunk_the_database_refuses(job: worker.ClaimedJob) -> tuple[list[Chunk], list[list[float]]]:
         # A chunk without tokens breaks a CHECK constraint of document_chunks
-        return [Chunk(1, "Fine.", 2), Chunk(1, "", 0)]
+        return [Chunk(1, "Fine.", 2), Chunk(1, "", 0)], [[0.0] * DIMENSIONS] * 2
 
     monkeypatch.setattr(worker, "process", chunk_the_database_refuses)
     document_id = await upload(client, pdf)
@@ -251,7 +257,12 @@ async def test_a_job_another_worker_has_locked_is_skipped(
 
 
 async def test_a_document_deleted_while_being_processed_is_no_problem(
-    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+    client: AsyncClient,
+    db_session: AsyncSession,
+    asha: User,
+    worker_sessions: sessionmaker[Session],
+    pdf: bytes,
+    fake_embedder: Embed,
 ) -> None:
     document_id = await upload(client, pdf)
     job = worker.claim_next_job(worker_sessions)
@@ -259,7 +270,8 @@ async def test_a_document_deleted_while_being_processed_is_no_problem(
 
     assert (await client.delete(f"/api/documents/{document_id}")).status_code == 204
     # Saving the result saves nothing, and raises nothing
-    worker.finish_job(worker_sessions, job, [Chunk(1, "A page with some text.", 6)])
+    text = "A page with some text."
+    worker.finish_job(worker_sessions, job, [Chunk(1, text, 6)], fake_embedder([text]))
 
     assert await db_session.scalar(select(func.count()).select_from(ProcessingJob)) == 0
     assert await chunks(db_session) == []
