@@ -16,6 +16,8 @@ from app.core.health import router as health_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.dependencies import get_current_admin
 from app.modules.auth.router import router as auth_router
+from app.modules.chat.ollama import OllamaClient
+from app.modules.chat.router import router as chat_router
 from app.modules.documents.router import admin_router as documents_admin_router
 from app.modules.documents.router import router as documents_router
 from app.modules.settings.router import admin_router as settings_admin_router
@@ -32,8 +34,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_async_db_engine()
     # Requests get their database session from here (get_db_session in app/core/database.py)
     app.state.session_factory = create_session_factory(engine)
+    # The client for Ollama, which writes the answers (get_llm in app/modules/chat/ollama.py)
+    settings = get_settings()
+    app.state.llm = OllamaClient(settings.ollama_url, settings.ollama_model)
     yield
     # Close the pooled connections cleanly
+    await app.state.llm.aclose()
     await engine.dispose()
 
 
@@ -61,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(documents_router, prefix="/api")
     app.include_router(sharing_router, prefix="/api")
     app.include_router(users_router, prefix="/api")
+    app.include_router(chat_router, prefix="/api")
 
     # Admin-only routes live under /api/admin. This one dependency makes every route below it require
     # an Admin, so a route can't be left unprotected by mistake (docs/API.md §1).

@@ -15,6 +15,8 @@ dependencies = [
     "alembic>=1.16",
     # pgvector's column type for SQLAlchemy (ADR-003). Version 0.5 reads vectors back as plain lists.
     "pgvector>=0.5",
+    # HTTP client: calls Ollama, which writes the answers (ADR-010). The tests use it to call the API too.
+    "httpx>=0.28",
     # Password hashing with Argon2id (SEC-01, ADR-004)
     "argon2-cffi>=23.1",
     # Text from PDF files, page by page (ADR-009). The crypto extra opens PDFs encrypted with AES that need no password.
@@ -32,7 +34,6 @@ dependencies = [
 # Tools for development and CI only: pip install -e ".[dev]"
 dev = [
     "pytest>=8.3",
-    "httpx>=0.28",
     "ruff==0.17.7",  # exact: a different Ruff version can format code differently, and CI checks formatting
 ]
 

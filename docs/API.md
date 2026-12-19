@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.9 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.10 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -61,7 +61,7 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 
 **In the backend** (`app/core/errors.py`):
 - Report an error by raising an `AppError` subclass, from a route or a service: `raise NotFoundError("This document doesn't exist, or it isn't shared with you.", code="document_not_found")`. Don't raise FastAPI's `HTTPException`.
-- The table's 401, 403, 404, 409, 413, 415 and 429 have classes already. The others are added with the feature that first needs them.
+- The table's 401, 403, 404, 409, 413, 415, 429 and 503 have classes already. The others are added with the feature that first needs them.
 - List the errors a route can return, so they appear in the API docs: `responses=error_responses(404, 409)`. Routes that take input also list 422. The docs then show our format instead of FastAPI's default.
 - Unexpected exceptions become a 500 response automatically, and Uvicorn logs the traceback.
 
@@ -100,3 +100,9 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 - `GET /api/documents/{document_id}/shares` lists who has access, by name (SHR-03). `POST` to the same address with `{"user_ids": [...]}` gives one or more active users read-only access, and returns everyone who has it now (200); people who already have access, including the owner, are skipped. `DELETE /api/documents/{document_id}/shares/{user_id}` revokes one person's access, from their next request on.
 - Only the owner or an Admin manages access (SHR-04). Someone the document is shared with gets 403 `permission_denied` there, and when deleting it, because they can see it (SHR-02). Anyone else gets 404 `document_not_found`. Sharing with a deactivated or unknown user is a 409 `user_unavailable`; revoking access nobody has is a 404 `share_not_found`.
 - `GET /api/users` lists the active users, by name, with `id`, `full_name` and `email`: the people a document can be shared with (SHR-05). Every signed-in user can read it.
+
+## 8. Chat
+- `POST /api/chat/ask` with `{"question": "..."}` answers a question from the documents in the user's library (CHT-01 to CHT-03). It returns `{"answer": "...", "passages": [...]}`. Each passage has the `number` the answer cites, as in [1], and `document_id`, `document_name`, `page_number` (null for TXT), `content` and `similarity`.
+- When nothing in the library is relevant enough, `answer` is "I couldn't find this in your documents." and `passages` is empty (CHT-06, ADR-015).
+- A question has 1 to 1,000 characters, not counting spaces at either end. An answer takes 15 to 30 seconds, and about 20 more for the first question after the API starts. When Ollama isn't running, the response is 503 `service_unavailable`.
+- This endpoint is temporary. Answers will stream as they're written (CHT-04, ADR-008) and belong to saved conversations (HIS-01), whose endpoints replace it later in Phase 6.
