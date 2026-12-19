@@ -1,6 +1,6 @@
 # Contributing to Nexus AI
 
-**Version:** 1.4 · **Date:** 17 December 2026
+**Version:** 1.5 · **Date:** 19 December 2026
 
 How day-to-day work is done: running the app, branches, commits, code style and the checks to run before committing. When a piece of work counts as finished is in the [working agreement](WORKING_AGREEMENT.md).
 
@@ -131,6 +131,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks on a fresh Linux machine fo
 ## 6. Making changes
 - **Dependencies.** Everything must be free and open source. For the backend, add the package to `pyproject.toml` with a minimum version, then run `pip install -e ".[dev]"`. For the frontend, run `npm install <package>`, and commit `package.json` and `package-lock.json` together. Say why the package is needed in the commit message.
 - **API.** New endpoints follow [API.md](API.md): addresses, methods, JSON and the error format.
+- **Access.** A new endpoint for one document (such as download or retry) also gets a row in `RULES` in `backend/tests/test_access_control.py`, saying what each kind of user gets (SEC-06). A test fails until it has one.
 - **Database.** Change tables only through an Alembic migration, committed with the code that needs it (MNT-02). See [backend/README.md](../backend/README.md).
 - **Configuration.** Add each new setting to `Settings` in `backend/app/core/config.py` and to `.env.example`, with a harmless placeholder value (SEC-05).
 - **Decisions.** Record any significant or hard-to-reverse choice as an ADR in [ARCHITECTURE.md](ARCHITECTURE.md) (MNT-05).
