@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.23 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.24 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -135,7 +135,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 - [x] Failure handling, retry, recovery of interrupted jobs (`POST /api/documents/{document_id}/retry`)
 
 ### Phase 6 – RAG and chat
-- [ ] Permission-filtered retrieval
+- [x] Permission-filtered retrieval (`app/modules/chat/retrieval.py`)
 - [ ] Prompt building, relevance threshold, Ollama integration
 - [ ] Streaming answers (Server-Sent Events)
 - [ ] Citations
@@ -176,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Permission-filtered retrieval (CHT-02, SEC-02, ADR-003): the API embeds the question and finds the most similar chunks among the Ready documents the user can access, in one SQL query (`docs/DATABASE.md` §7).
+1. Prompt building, relevance threshold and Ollama (CHT-03, CHT-06, ADR-010): build the prompt from the passages found, decline when none is relevant enough, and generate the answer with qwen3:1.7b.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -207,3 +207,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.21 | 19 Dec 2026 | Chunking (PRC-05): `document_chunks` table (migration 0009). Chunks of at most 200 tokens, counted with the embedding model's tokenizer, break between sentences with up to 40 tokens of overlap and never cross pages. A document becomes Ready together with its chunks, in one transaction. Embeddings come next. |
 | 1.22 | 19 Dec 2026 | Embeddings (PRC-06): each chunk's embedding from all-MiniLM-L6-v2, normalized, in a `vector(384)` column (migration 0010, which processes documents that were already Ready again). The worker loads the model when it starts. Tests use a stand-in model, except one file. |
 | 1.23 | 19 Dec 2026 | Retry and recovery (PRC-08, PRC-09): `POST /api/documents/{document_id}/retry` for the owner or an Admin queues a new attempt for a failed document; when the worker starts, jobs left running by a crash are marked failed, with their documents. Phase 5 complete. |
+| 1.24 | 19 Dec 2026 | Phase 6 started: permission-filtered search (CHT-02, SEC-02). One query finds the 5 passages most similar to a question among the Ready documents in the user's library, Admins included. The API loads the embedding model at the first question. |

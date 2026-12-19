@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.10 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.11 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -59,7 +59,7 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
 - **Status:** Accepted
 - **Context:** Plan v1.1 fixes pgvector (Qdrant rejected). SEC-02 requires the permission filter inside the search query. Expected size is up to 50,000 chunks (PRF-01).
 - **Decision:** Store normalized 384-dimension embeddings in a `vector(384)` column and rank by cosine distance. Start with exact search (no approximate index). Add an HNSW index in Phase 8 only if PRF-01 is not met.
-- **Implementation (Phase 5):** `app/core/embeddings.py` loads the model once per process, on the CPU, and is shared by the worker (chunks) and, from Phase 6, the API (questions). The worker loads it when it starts, because importing sentence-transformers and PyTorch takes about 15 seconds. It embeds chunks in batches of 32: about 300 chunks of 170 tokens in 8 seconds on the development laptop, well within PRF-03. Tests use a stand-in, except `tests/test_embeddings.py`.
+- **Implementation (Phases 5 and 6):** `app/core/embeddings.py` loads the model once per process, on the CPU, and is shared by the worker (chunks) and the API (questions). Importing sentence-transformers and PyTorch takes about 15 seconds. The worker loads the model when it starts. The API loads it at the first question instead, in a separate thread, so that restarts during development (`uvicorn --reload`) stay quick; a lock makes sure only one thread loads it. It embeds chunks in batches of 32: about 300 chunks of 170 tokens in 8 seconds on the development laptop, well within PRF-03. Tests use a stand-in, except `tests/test_embeddings.py`.
 - **Consequences:** Permission filter and similarity search run in one SQL query. Exact search always returns the true closest chunks, while approximate indexes can return too few results when combined with filters. Exact search slows down as data grows; Phase 8 measures this.
 
 ### ADR-004 Server-side sessions and Argon2id passwords
