@@ -22,6 +22,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import URL, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 # Every module's tables, so Base.metadata lists them all. Imported as `from app import ...`, because
 # `import app.models` would create the name `app`, which the app fixture below uses.
@@ -86,6 +87,14 @@ def test_database_url() -> URL:
 def run_alembic(test_database_url: URL) -> Callable[[AlembicCommand, str], None]:
     """Runs an Alembic command on the test database, e.g. run_alembic(command.downgrade, "base")."""
     return partial(_run_alembic, test_database_url)
+
+
+@pytest.fixture
+def worker_sessions(test_database_url: URL) -> Iterator[sessionmaker[Session]]:
+    """Synchronous sessions on the test database, like the worker's (app/worker.py), to run its functions."""
+    engine = create_sync_engine(test_database_url)
+    yield sessionmaker(engine, expire_on_commit=False)
+    engine.dispose()
 
 
 @pytest.fixture

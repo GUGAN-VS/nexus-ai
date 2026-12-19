@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.11 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.12 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -187,6 +187,19 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
   - One file per request: uploading several at once (DOC-06) means several requests.
   - The frontend sends the `File` as the `fetch` body, not a `FormData`. The route describes its body for the API docs by hand (`openapi_extra`).
 
+### ADR-015 Prompt and relevance threshold
+- **Status:** Accepted (starting values, tuned in Phase 8)
+- **Context:** Answers must come from the passages found only (CHT-03), and say "not found" rather than guess (CHT-06). A small model such as qwen3:1.7b follows short, explicit rules best.
+- **Decision:**
+  - The prompt is the one benchmarked for ADR-010 (`app/modules/chat/prompt.py`). A system message gives five rules: use only the passages, cite them as [1], reply exactly "I couldn't find this in your documents." when they don't hold the answer, use at most four sentences, and don't mention the rules. The user message holds the numbered passages, each with its document's name and page, then the question.
+  - Each passage found must have a similarity of at least 0.25 to the question (`MIN_SIMILARITY` in `app/modules/chat/service.py`); weaker ones are left out. If none is left, the API replies "I couldn't find this in your documents." without asking the model.
+  - 0.25 comes from a measurement on 19 Dec 2026, with the benchmark's 5 passages. For 8 questions they answer, the best passage scored 0.31 to 0.79. For 8 they don't, it scored 0.09 to 0.22, except one: the office wifi password scored 0.42 against the IT security passage.
+  - Ollama settings: temperature 0, so the same question gets the same answer and the evaluation can be repeated; at most 300 answer tokens; `think: false`, which the fallback llama3.2 accepts too.
+- **Consequences:**
+  - Off-topic questions are answered at once, without the 15 to 30 seconds the model takes.
+  - A question close to a passage's topic that the passage doesn't answer (the wifi password) still reaches the model, and rule 3 has to catch it.
+  - Focused questions send fewer passages: a smaller prompt, and a quicker first word.
+  - Phase 8 tunes the threshold with the evaluation set (QLT-02, QLT-03).
+
 ## 3. Decided in later phases
-- Relevance threshold and prompt template (Phase 6)
 - Logging library (Phase 9)

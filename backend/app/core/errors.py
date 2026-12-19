@@ -105,6 +105,14 @@ class TooManyAttemptsError(AppError):
     detail = "There were too many attempts. Wait a few minutes, then try again."
 
 
+class ServiceUnavailableError(AppError):
+    """503: something the API depends on isn't running or isn't answering, such as Ollama."""
+
+    status_code = 503
+    code = "service_unavailable"
+    detail = "Part of the app isn't available right now. Try again in a minute; if it keeps happening, tell your Admin."
+
+
 def error_responses(*status_codes: int) -> dict[int | str, dict]:
     """Documents a route's possible errors in the API docs: `@router.get(..., responses=error_responses(404))`."""
     return {status: {"model": ErrorResponse, "description": HTTPStatus(status).phrase} for status in status_codes}

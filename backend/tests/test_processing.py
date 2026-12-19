@@ -6,18 +6,17 @@ slow to load (tests/conftest.py).
 """
 
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import URL, Row, func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.database import create_sync_engine
 from app.core.embeddings import DIMENSIONS, Embed
 from app.modules.processing import extraction, worker
 from app.modules.processing.chunking import Chunk
@@ -28,14 +27,6 @@ from app.modules.users.service import create_user
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("fake_embedder")]
 
 PASSWORD = "the right password"
-
-
-@pytest.fixture
-def worker_sessions(test_database_url: URL) -> Iterator[sessionmaker[Session]]:
-    """Synchronous sessions on the test database, like the worker's (app/worker.py)."""
-    engine = create_sync_engine(test_database_url)
-    yield sessionmaker(engine, expire_on_commit=False)
-    engine.dispose()
 
 
 @pytest.fixture

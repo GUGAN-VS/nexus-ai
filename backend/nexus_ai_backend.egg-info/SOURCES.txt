@@ -25,6 +25,12 @@ app/modules/auth/router.py
 app/modules/auth/schemas.py
 app/modules/auth/service.py
 app/modules/chat/__init__.py
+app/modules/chat/ollama.py
+app/modules/chat/prompt.py
+app/modules/chat/retrieval.py
+app/modules/chat/router.py
+app/modules/chat/schemas.py
+app/modules/chat/service.py
 app/modules/documents/__init__.py
 app/modules/documents/models.py
 app/modules/documents/router.py
@@ -62,6 +68,7 @@ tests/test_access_control.py
 tests/test_admin_users.py
 tests/test_audit_log.py
 tests/test_auth.py
+tests/test_chat.py
 tests/test_chunking.py
 tests/test_cli.py
 tests/test_database_session.py
@@ -71,8 +78,11 @@ tests/test_errors.py
 tests/test_extraction.py
 tests/test_health.py
 tests/test_migrations.py
+tests/test_ollama.py
 tests/test_password_change.py
 tests/test_processing.py
+tests/test_prompt.py
+tests/test_retrieval.py
 tests/test_security.py
 tests/test_settings.py
 tests/test_sharing.py
