@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.6 (approved) · **Date:** 17 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.7 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -166,6 +166,22 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
   - The frontend handles every endpoint's errors with one type, `ApiError`, and checks `code` rather than message text.
   - Error codes are part of the API: once used, they don't change.
   - Validation messages come from Pydantic, in English. The frontend validates first, so users rarely see them.
+
+### ADR-014 Uploads sent as the raw request body
+- **Status:** Accepted
+- **Context:**
+  - Files can be up to 50 MB (SET-01), and the server must check their size and type (DOC-02).
+  - FastAPI reads a multipart form completely, saving its files to temporary storage, before any dependency runs, including the sign-in check. Anyone, even signed out, could make the server store a huge file before being refused.
+- **Decision:**
+  - The browser sends the file itself as the body of `POST /api/documents`, with its name in the `filename` query parameter.
+  - The route checks the session first, and refuses at once if `Content-Length` is over the Admin's limit. It then streams the body to disk, counting bytes and checking the content as it arrives, and stops at the first failed check (`app/modules/documents/storage.py`).
+- **Rejected:**
+  - A multipart form with FastAPI's `UploadFile`: the usual way, but the whole body is read before any check.
+  - Limiting the request size only in a proxy in front of the API: the Admin's limit is in the database, which a proxy can't read.
+- **Consequences:**
+  - Nothing is read from a signed-out or over-limit request, and no `python-multipart` dependency is needed.
+  - One file per request: uploading several at once (DOC-06) means several requests.
+  - The frontend sends the `File` as the `fetch` body, not a `FormData`. The route describes its body for the API docs by hand (`openapi_extra`).
 
 ## 3. Decided in later phases
 - Relevance threshold and prompt template (Phase 6)

@@ -5,6 +5,7 @@ Not to be confused with the `settings` module, which holds settings an Admin cha
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -25,6 +26,9 @@ class Settings(BaseSettings):
     session_hours: int = 8
     # Send the session cookie over HTTPS only. Turn on once HTTPS is set up (Phase 9, ADR-004).
     session_cookie_secure: bool = False
+    # Where uploaded files are kept (ADR-006): a folder outside anything the web server serves (SEC-04).
+    # A relative path starts from the folder the server runs in (backend/). Git ignores storage/.
+    upload_dir: Path = Path("storage/uploads")
 
 
 @lru_cache

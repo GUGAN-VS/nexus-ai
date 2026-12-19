@@ -10,7 +10,7 @@ Async tests are marked with pytest.mark.anyio, using the pytest plugin of AnyIO,
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from functools import partial
 from pathlib import Path
 
@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 # Every module's tables, so Base.metadata lists them all. Imported as `from app import ...`, because
 # `import app.models` would create the name `app`, which the app fixture below uses.
 from app import models  # noqa: F401
+from app.core.config import get_settings
 from app.core.database import Base, create_async_db_engine, create_session_factory, create_sync_engine, database_url
 from app.main import create_app
 
@@ -116,7 +117,21 @@ async def db_session(session_factory: async_sessionmaker[AsyncSession]) -> Async
 
 
 @pytest.fixture
-async def app(session_factory: async_sessionmaker[AsyncSession]) -> FastAPI:
+def upload_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """An empty folder for uploaded files, used instead of UPLOAD_DIR. Every test that uses the app gets one.
+
+    tmp_path is a new temporary folder for each test, which pytest provides and cleans up.
+    """
+    folder = tmp_path / "uploads"
+    monkeypatch.setenv("UPLOAD_DIR", str(folder))
+    # Settings are read once and kept: clear them so the next read sees UPLOAD_DIR, and again afterwards
+    get_settings.cache_clear()
+    yield folder
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+async def app(session_factory: async_sessionmaker[AsyncSession], upload_dir: Path) -> FastAPI:
     """The real app, connected to the test database. A test can add routes of its own to it."""
     app = create_app()
     # The lifespan sets this when the server starts; here it points to the test database instead
