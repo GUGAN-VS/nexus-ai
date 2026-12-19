@@ -8,13 +8,14 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, PermissionDeniedError
 from app.modules.documents import storage
 from app.modules.documents.models import Document
 from app.modules.settings import service as settings_service
+from app.modules.sharing.models import DocumentShare
 from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,13 @@ def clean_filename(value: str) -> str:
 
 
 def _in_library_of(user: User) -> ColumnElement[bool]:
-    """The documents in a user's library (DOC-03): their own. Sharing (SHR-01) will add the ones shared with them."""
-    return Document.owner_id == user.id
+    """The documents in a user's library (DOC-03): their own, and the ones shared with them (SHR-01).
+
+    A condition for a query's WHERE, so the database itself leaves out everything else (SEC-02).
+    The share is looked up each time, so a revoked share stops counting at once (SHR-03).
+    """
+    shared_with_user = select(DocumentShare.document_id).where(DocumentShare.user_id == user.id)
+    return or_(Document.owner_id == user.id, Document.id.in_(shared_with_user))
 
 
 async def upload_document(
@@ -101,12 +107,18 @@ async def get_document(db: AsyncSession, user: User, document_id: uuid.UUID) -> 
     return document
 
 
-async def delete_document(db: AsyncSession, user: User, document_id: uuid.UUID) -> None:
-    """Deletes a document and its file (DOC-05). Only its owner or an Admin may. Commits."""
+async def get_document_to_manage(db: AsyncSession, user: User, document_id: uuid.UUID) -> Document:
+    """A document the user may change: delete, share or retry. Only its owner or an Admin may (SRS §4)."""
     document = await get_document(db, user, document_id)
     if document.owner_id != user.id and user.role != "admin":
         # Someone it's shared with can see it (SHR-02), so "not found" would be wrong here
-        raise PermissionDeniedError("Only the document's owner or an Admin can delete it.")
+        raise PermissionDeniedError("Only the document's owner or an Admin can do this.")
+    return document
+
+
+async def delete_document(db: AsyncSession, user: User, document_id: uuid.UUID) -> None:
+    """Deletes a document and its file (DOC-05). Only its owner or an Admin may. Commits."""
+    document = await get_document_to_manage(db, user, document_id)
 
     # The database first. Later tables (shares, chunks, jobs) go with it: their foreign keys use CASCADE.
     await db.execute(delete(Document).where(Document.id == document.id))

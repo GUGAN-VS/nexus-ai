@@ -110,6 +110,12 @@ async def list_users(db: AsyncSession) -> list[User]:
     return list(await db.scalars(select(User).order_by(User.full_name, User.email)))
 
 
+async def list_active_users(db: AsyncSession) -> list[User]:
+    """The people a document can be shared with: active accounts only (SHR-05), sorted by name."""
+    query = select(User).where(User.is_active.is_(True)).order_by(User.full_name, User.email)
+    return list(await db.scalars(query))
+
+
 async def _get_user_for_update(db: AsyncSession, user_id: uuid.UUID) -> User:
     """The user, with their row locked until the commit, so two Admins can't change it at the same moment."""
     user = await db.scalar(select(User).where(User.id == user_id).with_for_update())

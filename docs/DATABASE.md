@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.4 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.5 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -163,7 +163,7 @@ erDiagram
 | users | Unique `email`; CHECK `email = lower(email)`, so the same address can't be stored twice in different cases; CHECK on `role`. |
 | sessions | Unique `token_hash`; index on `user_id`. |
 | documents | Index on `owner_id`; unique `storage_key`; CHECK on `content_type` and `status` (migration 0006). |
-| document_shares | Index on `user_id` (for "Shared with me"). |
+| document_shares | Primary key (`document_id`, `user_id`); index on `user_id` (for "Shared with me"); migration 0007. |
 | document_chunks | Unique (`document_id`, `chunk_index`); index on `document_id`. No vector index yet (ADR-003). |
 | processing_jobs | Partial unique index on `document_id` where status is queued or running, so a document never has two active jobs. Partial index on `created_at` where status is queued, for claiming jobs. |
 | conversations | Index on (`user_id`, `updated_at`). |

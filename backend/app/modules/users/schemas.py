@@ -52,3 +52,17 @@ class UserDetails(BaseModel):
 
 class UserList(BaseModel):
     items: list[UserDetails]
+
+
+class UserSummary(BaseModel):
+    """A person as the share picker shows them (SHR-05): enough to recognise them, nothing more."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    full_name: str
+    email: str
+
+
+class UserSummaryList(BaseModel):
+    items: list[UserSummary]
