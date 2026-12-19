@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.8 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.9 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -155,7 +155,8 @@ erDiagram
 ## 5. Processing jobs
 - The worker claims the oldest queued job with `SELECT … FOR UPDATE SKIP LOCKED` (ADR-005).
 - A retry inserts a new job with the next `attempt` number, so the history is kept.
-- When the worker starts, any job still marked running is set to failed, and its document to Failed with "Processing was interrupted" (PRC-09). This assumes a single worker.
+- When the worker starts, any job still marked running is set to failed, and its document to Failed with "Processing was interrupted. Retry it." (PRC-09). This assumes a single worker.
+- A retry (PRC-08) locks the document's row while it checks that the document is Failed, so two retries at once can't both queue a job.
 
 ## 6. Constraints and indexes
 | Table | Constraints and indexes |

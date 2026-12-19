@@ -12,6 +12,7 @@ import sys
 import threading
 from types import FrameType
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core import embeddings
@@ -40,6 +41,16 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     session_factory = sessionmaker(engine, expire_on_commit=False)
+
+    # First, as it also checks that the database is there, before the model takes its time to load
+    try:
+        interrupted = worker.recover_interrupted_jobs(session_factory)
+    except OperationalError as error:
+        print(f"Can't reach the database. Is it running (docker compose up -d)?\n{error.orig}", file=sys.stderr)
+        engine.dispose()
+        return 1
+    if interrupted:
+        logger.warning("%s documents were being processed when the worker last stopped: now Failed.", interrupted)
 
     # Now rather than at the first document, which would wait for it. The first time, they're downloaded.
     logger.info("Loading the embedding model...")

@@ -1,4 +1,4 @@
-"""Documents (DOC-01 to DOC-05): /api/documents, and /api/admin/documents for Admins (DOC-04).
+"""Documents (DOC-01 to DOC-05, PRC-08): /api/documents, and /api/admin/documents for Admins (DOC-04).
 
 The access rules are in service.py. These routes only translate between HTTP and the service.
 """
@@ -69,6 +69,16 @@ async def delete_document(document_id: uuid.UUID, user: CurrentUser, db: DbSessi
     Errors: 404 `document_not_found`.
     """
     await service.delete_document(db, user, document_id)
+
+
+@router.post("/{document_id}/retry", responses=error_responses(401, 403, 404, 409))
+async def retry_processing(document_id: uuid.UUID, user: CurrentUser, db: DbSession) -> DocumentDetails:
+    """Processes a failed document again (PRC-08). Only its owner or an Admin can.
+
+    Returns the document, now Uploaded: the worker takes it from there. Errors: 404 `document_not_found`,
+    403 `permission_denied` for someone it's shared with, 409 `document_not_failed`.
+    """
+    return DocumentDetails.model_validate(await service.retry_processing(db, user, document_id))
 
 
 @admin_router.get("", responses=error_responses(401, 403))

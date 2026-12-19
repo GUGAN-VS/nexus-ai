@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = 2.0
 # What the owner sees when something unforeseen goes wrong. The details go to the log and the job.
 UNEXPECTED_FAILURE = "Processing failed unexpectedly. Retry it, and if it fails again, tell your Admin."
+# What the owner sees when the worker stopped in the middle of their document (PRC-09)
+INTERRUPTED = "Processing was interrupted. Retry it."
 
 SessionFactory = sessionmaker[Session]
 
@@ -145,6 +147,32 @@ def fail_job(session_factory: SessionFactory, job: ClaimedJob, failure: str, err
             update(Document).where(Document.id == job.document_id).values(status="failed", failure_reason=failure)
         )
         db.commit()
+
+
+def recover_interrupted_jobs(session_factory: SessionFactory) -> int:
+    """Fails the jobs that were running when the worker last stopped, and their documents (PRC-09).
+
+    Ctrl+C lets the current document finish, but a crash, a power cut or a forced stop leaves its job
+    running, and its document Processing, for ever. Failed, they can be retried (PRC-08). Returns how many.
+    Call it only when the worker starts: it assumes this is the only worker, so no running job can be
+    another worker's (docs/DATABASE.md §5).
+    """
+    with session_factory() as db:
+        # RETURNING gives back a value from every row the UPDATE changed: here, the jobs' documents
+        document_ids = db.scalars(
+            update(ProcessingJob)
+            .where(ProcessingJob.status == "running")
+            .values(status="failed", error_message="The worker stopped during this job.", finished_at=datetime.now(UTC))
+            .returning(ProcessingJob.document_id)
+        ).all()
+        if document_ids:
+            db.execute(
+                update(Document)
+                .where(Document.id.in_(document_ids))
+                .values(status="failed", failure_reason=INTERRUPTED)
+            )
+        db.commit()
+    return len(document_ids)
 
 
 def run_next_job(session_factory: SessionFactory) -> bool:

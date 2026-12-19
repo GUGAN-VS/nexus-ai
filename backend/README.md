@@ -37,7 +37,7 @@ Uploaded documents are processed by a separate process, the worker (ADR-005). St
 .venv\Scripts\activate
 python -m app.worker
 ```
-It logs each document it processes. Without it, uploads stay at status Uploaded, and the worker picks them up whenever it starts. Ctrl+C stops it after the current document.
+It logs each document it processes. Without it, uploads stay at status Uploaded, and the worker picks them up whenever it starts. Ctrl+C stops it after the current document. If it stops in the middle of one instead (a crash, closing the terminal), that document is marked Failed when the worker starts again, and its owner can retry it.
 
 When it starts, the worker loads the embedding model (all-MiniLM-L6-v2), which takes about 20 seconds. The first time, it needs an internet connection: it downloads the model (about 90 MB) and its tokenizer from Hugging Face, which keeps them in `%USERPROFILE%\.cache\huggingface`. It works offline from then on. The tests download them too, the first time; only `tests/test_embeddings.py` loads the real model, the other tests use a stand-in.
 
