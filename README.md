@@ -5,7 +5,7 @@ A private, self-hosted AI assistant that answers questions about your documents,
 **Status:** Phase 6, RAG and chat. Document processing is done (Phase 5): the worker extracts, chunks and embeds every upload, with retry and recovery. Before that, the backend foundation (Phase 4): sign-in, Admin user management, the audit log, the upload limit, documents and sharing, with access-control tests. The clickable prototype in `prototype/` is approved.
 
 ## Documents
-- [Development plan](docs/PLAN.md), v1.23 (the original v1.1 is in `plan/`)
+- [Development plan](docs/PLAN.md), v1.24 (the original v1.1 is in `plan/`)
 - [Prototype review](docs/PROTOTYPE.md)
 - [Software Requirements Specification](docs/SRS.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)

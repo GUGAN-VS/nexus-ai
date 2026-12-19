@@ -1,6 +1,6 @@
 # Nexus AI – Database Design
 
-**Version:** 1.9 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
+**Version:** 1.10 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1, Architecture v1.0
 
 ## 1. Entity diagram
 
@@ -173,19 +173,19 @@ erDiagram
 | app_settings | CHECK `id = 1`; CHECK `max_upload_mb` between 1 and 50 (SET-01). |
 
 ## 7. The search query (SEC-02)
-The permission filter and the similarity search run as one query:
+The permission filter and the similarity search run as one query (`app/modules/chat/retrieval.py`):
 
 ```sql
-SELECT c.id, c.document_id, c.page_number, c.content,
+SELECT c.id, c.document_id, d.original_filename, c.page_number, c.content,
        1 - (c.embedding <=> :question_embedding) AS similarity
 FROM document_chunks c
 JOIN documents d ON d.id = c.document_id
 WHERE d.status = 'ready'
   AND (d.owner_id = :user_id
-       OR EXISTS (SELECT 1 FROM document_shares s
-                  WHERE s.document_id = d.id AND s.user_id = :user_id))
-ORDER BY c.embedding <=> :question_embedding
+       OR d.id IN (SELECT s.document_id FROM document_shares s
+                   WHERE s.user_id = :user_id))
+ORDER BY c.embedding <=> :question_embedding, c.document_id, c.chunk_index
 LIMIT 5;
 ```
 
-`<=>` is pgvector's cosine distance operator. An Admin's selected documents (section 4 of the SRS) add `OR d.id = ANY(:selected_ids)` to the access condition.
+`<=>` is pgvector's cosine distance operator. The access condition is the one the document list uses (`in_library_of` in `app/modules/documents/service.py`), so search and the library can't disagree. Filtering inside the query also means another user's chunks never take any of the 5 places, however similar they are. An Admin's selected documents (section 4 of the SRS) add `OR d.id = ANY(:selected_ids)` to the access condition.

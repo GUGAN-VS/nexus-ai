@@ -48,11 +48,12 @@ def clean_filename(value: str) -> str:
     return name
 
 
-def _in_library_of(user: User) -> ColumnElement[bool]:
+def in_library_of(user: User) -> ColumnElement[bool]:
     """The documents in a user's library (DOC-03): their own, and the ones shared with them (SHR-01).
 
     A condition for a query's WHERE, so the database itself leaves out everything else (SEC-02).
-    The share is looked up each time, so a revoked share stops counting at once (SHR-03).
+    The share is looked up each time, so a revoked share stops counting at once (SHR-03). Chat search
+    uses it too (CHT-02), so the library and search can never disagree.
     """
     shared_with_user = select(DocumentShare.document_id).where(DocumentShare.user_id == user.id)
     return or_(Document.owner_id == user.id, Document.id.in_(shared_with_user))
@@ -97,7 +98,7 @@ async def upload_document(
 
 async def list_library(db: AsyncSession, user: User) -> list[Document]:
     """The user's library, newest first (DOC-03). Admins see all documents through list_all_documents."""
-    query = select(Document).where(_in_library_of(user)).order_by(Document.created_at.desc())
+    query = select(Document).where(in_library_of(user)).order_by(Document.created_at.desc())
     return list(await db.scalars(query))
 
 
@@ -110,7 +111,7 @@ async def get_document(db: AsyncSession, user: User, document_id: uuid.UUID) -> 
     """A document the user may see: one in their library, or any document for an Admin (SRS §4)."""
     query = select(Document).where(Document.id == document_id)
     if user.role != "admin":
-        query = query.where(_in_library_of(user))
+        query = query.where(in_library_of(user))
     document = await db.scalar(query)
     if document is None:
         raise DocumentNotFoundError()
