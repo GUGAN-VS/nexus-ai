@@ -1,11 +1,11 @@
-"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01, PRC-02.
+"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01, PRC-02, PRC-07.
 
 The worker is synchronous, so these async tests call its functions directly. That's fine here: while a
 worker function runs, the test simply waits for it.
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import create_sync_engine
-from app.modules.processing import worker
+from app.modules.processing import extraction, worker
 from app.modules.processing.models import ProcessingJob
 from app.modules.users.models import User
 from app.modules.users.service import create_user
@@ -25,7 +25,6 @@ from app.modules.users.service import create_user
 pytestmark = pytest.mark.anyio
 
 PASSWORD = "the right password"
-PDF = b"%PDF-1.7\n% A tiny stand-in for a PDF file\n"
 
 
 @pytest.fixture
@@ -45,8 +44,14 @@ async def asha(client: AsyncClient, db_session: AsyncSession) -> User:
     return user
 
 
-async def upload(client: AsyncClient, filename: str = "report.pdf") -> str:
-    response = await client.post("/api/documents", params={"filename": filename}, content=PDF)
+@pytest.fixture
+def pdf(make_pdf: Callable[[list[str]], bytes]) -> bytes:
+    """A real one-page PDF with some text, which the worker can process."""
+    return make_pdf(["A page with some text."])
+
+
+async def upload(client: AsyncClient, content: bytes, filename: str = "report.pdf") -> str:
+    response = await client.post("/api/documents", params={"filename": filename}, content=content)
     assert response.status_code == 201
     return response.json()["id"]
 
@@ -68,8 +73,10 @@ async def jobs(db_session: AsyncSession) -> list[Row[Any]]:
     return list((await db_session.execute(query)).all())
 
 
-async def test_an_upload_waits_in_the_queue(client: AsyncClient, db_session: AsyncSession, asha: User) -> None:
-    document_id = await upload(client)
+async def test_an_upload_waits_in_the_queue(
+    client: AsyncClient, db_session: AsyncSession, asha: User, pdf: bytes
+) -> None:
+    document_id = await upload(client, pdf)
 
     [job] = await jobs(db_session)
     assert (str(job.document_id), job.status, job.attempt) == (document_id, "queued", 1)
@@ -77,9 +84,9 @@ async def test_an_upload_waits_in_the_queue(client: AsyncClient, db_session: Asy
 
 
 async def test_the_worker_makes_a_queued_document_ready(
-    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session]
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
 ) -> None:
-    document_id = await upload(client)
+    document_id = await upload(client, pdf)
 
     assert worker.run_next_job(worker_sessions) is True
 
@@ -93,11 +100,48 @@ async def test_the_worker_makes_a_queued_document_ready(
     assert worker.run_next_job(worker_sessions) is False
 
 
-async def test_the_oldest_job_goes_first(
+async def test_a_text_file_is_processed_too(
     client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session]
 ) -> None:
-    first = await upload(client, "first.pdf")
-    second = await upload(client, "second.pdf")
+    document_id = await upload(client, b"Some notes.\r\nIn a text file.", "notes.txt")
+
+    worker.run_next_job(worker_sessions)
+
+    assert (await document(client, document_id))["status"] == "ready"
+
+
+async def test_a_scanned_pdf_fails_with_the_prc07_message(
+    client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session], make_pdf: Callable[[list[str]], bytes]
+) -> None:
+    # A scanned page is a picture: there's no text to extract
+    document_id = await upload(client, make_pdf(["", ""]), "scan.pdf")
+
+    worker.run_next_job(worker_sessions)
+
+    failed = await document(client, document_id)
+    assert failed["status"] == "failed"
+    assert failed["failure_reason"] == "Scanned or image-only PDFs are not supported yet."
+
+
+async def test_the_cause_of_a_failure_is_kept_with_the_job(
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session]
+) -> None:
+    # It starts like a PDF, so the upload accepts it, but there's nothing after that
+    document_id = await upload(client, b"%PDF-1.7\n% Not really a PDF\n")
+
+    worker.run_next_job(worker_sessions)
+
+    # The owner sees what to do; the job also keeps the error pypdf raised, for whoever looks into it
+    assert (await document(client, document_id))["failure_reason"] == extraction.DAMAGED
+    [job] = await jobs(db_session)
+    assert job.error_message.startswith(f"{extraction.DAMAGED} (")
+
+
+async def test_the_oldest_job_goes_first(
+    client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+) -> None:
+    first = await upload(client, pdf, "first.pdf")
+    second = await upload(client, pdf, "second.pdf")
 
     worker.run_next_job(worker_sessions)
 
@@ -111,8 +155,9 @@ async def test_a_document_that_cant_be_processed_fails_with_a_reason(
     asha: User,
     worker_sessions: sessionmaker[Session],
     upload_dir: Path,
+    pdf: bytes,
 ) -> None:
-    document_id = await upload(client)
+    document_id = await upload(client, pdf)
     # The file has gone missing from the disk
     for path in upload_dir.iterdir():
         path.unlink()
@@ -133,12 +178,13 @@ async def test_an_unexpected_error_fails_the_document_without_details(
     asha: User,
     worker_sessions: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
+    pdf: bytes,
 ) -> None:
     def broken(job: worker.ClaimedJob) -> None:
         raise RuntimeError("a bug, with details the owner shouldn't see")
 
     monkeypatch.setattr(worker, "process", broken)
-    document_id = await upload(client)
+    document_id = await upload(client, pdf)
 
     worker.run_next_job(worker_sessions)
 
@@ -151,9 +197,9 @@ async def test_an_unexpected_error_fails_the_document_without_details(
 
 
 async def test_a_job_another_worker_has_locked_is_skipped(
-    client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session]
+    client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
 ) -> None:
-    await upload(client)
+    await upload(client, pdf)
 
     with worker_sessions() as other_worker:
         # Another worker has locked the only job, and hasn't committed yet
@@ -165,9 +211,9 @@ async def test_a_job_another_worker_has_locked_is_skipped(
 
 
 async def test_a_document_deleted_while_being_processed_is_no_problem(
-    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session]
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
 ) -> None:
-    document_id = await upload(client)
+    document_id = await upload(client, pdf)
     job = worker.claim_next_job(worker_sessions)
     assert job is not None
 
@@ -178,8 +224,10 @@ async def test_a_document_deleted_while_being_processed_is_no_problem(
     assert await db_session.scalar(select(func.count()).select_from(ProcessingJob)) == 0
 
 
-async def test_a_document_has_one_active_job_at_most(client: AsyncClient, db_session: AsyncSession, asha: User) -> None:
-    document_id = await upload(client)
+async def test_a_document_has_one_active_job_at_most(
+    client: AsyncClient, db_session: AsyncSession, asha: User, pdf: bytes
+) -> None:
+    document_id = await upload(client, pdf)
 
     db_session.add(ProcessingJob(document_id=uuid.UUID(document_id), attempt=2))
     with pytest.raises(IntegrityError, match="uq_processing_jobs_active_document"):

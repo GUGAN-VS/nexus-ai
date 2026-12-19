@@ -1,6 +1,6 @@
 # Nexus AI – Architecture and Decisions
 
-**Version:** 1.7 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
+**Version:** 1.8 (approved) · **Date:** 19 December 2026 · **Implements:** SRS v1.1
 
 ## 1. Overview
 
@@ -97,9 +97,9 @@ Each record has Status, Context, Decision and Consequences. New decisions are ad
 ### ADR-009 Text extraction and chunking
 - **Status:** Accepted (starting values, tuned in Phases 5 and 8)
 - **Context:** all-MiniLM-L6-v2 reads at most 256 tokens of input and silently ignores the rest, so oversized chunks lose text from search.
-- **Decision:** Extract PDF text page by page with pypdf. Read TXT as UTF-8 and reject files that aren't valid UTF-8. Split text into chunks of about 200 tokens with 40 tokens of overlap, breaking at sentence boundaries and never across pages. Count tokens with the embedding model's own tokenizer.
+- **Decision:** Extract PDF text page by page with pypdf. Read TXT as UTF-8 and reject files that aren't valid UTF-8. Clean both the same way (`app/modules/processing/extraction.py`): Unicode NFKC normalization (ligatures such as "ﬁ" and non-breaking spaces become plain letters and spaces), every kind of line break becomes `\n`, invisible characters go, spaces collapse, and at most one blank line in a row remains. Pages without text are left out, and a PDF with none fails with the PRC-07 message. A PDF encrypted with an empty password (common, to restrict printing or copying) is read; one that needs a password fails. Split text into chunks of about 200 tokens with 40 tokens of overlap, breaking at sentence boundaries and never across pages. Count tokens with the embedding model's own tokenizer.
 - **Rejected for now:** PyMuPDF, which often extracts better but is AGPL-licensed. It is the fallback if pypdf's quality is poor.
-- **Consequences:** Every chunk fits the model completely, and each chunk maps to exactly one page for citations. The starting values are checked against QLT-02.
+- **Consequences:** Every chunk fits the model completely, and each chunk maps to exactly one page for citations. The starting values are checked against QLT-02. NFKC also turns a few symbols into plain characters ("m²" becomes "m2"), which search doesn't mind but a citation shows.
 
 ### ADR-010 Generative model and where Ollama runs
 - **Status:** Accepted. Model chosen by benchmark on 12 Dec 2026: `qwen3:1.7b`.
