@@ -152,3 +152,50 @@ async def other_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     """A second browser on the same app, e.g. for a second user signed in at the same time."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         yield client
+
+
+def build_pdf(pages: list[str]) -> bytes:
+    """A small but real PDF, with one page for each item of `pages`. Each line of an item is a line of text.
+
+    PDF is a text format at heart: numbered objects (the catalog, the page list, a font, each page and
+    its content), then a table of where each object starts, so a reader can jump to it. Text is drawn
+    with the standard Helvetica font, which knows ASCII characters only.
+    """
+
+    def escape(line: str) -> str:
+        # Text goes in brackets, so a backslash or bracket in it needs a backslash
+        return line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    page_ids = [4 + 2 * index for index in range(len(pages))]
+    kids = " ".join(f"{page_id} 0 R" for page_id in page_ids)
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for page_id, page in zip(page_ids, pages, strict=True):
+        # Start 1 inch from the left and 10 inches up; T* moves to the next line, 14 points down
+        lines = " T* ".join(f"({escape(line)}) Tj" for line in page.splitlines())
+        content = f"BT /F1 12 Tf 14 TL 72 720 Td {lines} ET".encode("ascii")
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> "
+            f"/Contents {page_id + 1} 0 R >>".encode()
+        )
+        objects.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream")
+
+    pdf = b"%PDF-1.7\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(pdf))
+        pdf += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    table_offset = len(pdf)
+    pdf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    pdf += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode()
+    pdf += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{table_offset}\n%%EOF\n".encode()
+    return pdf
+
+
+@pytest.fixture
+def make_pdf() -> Callable[[list[str]], bytes]:
+    """Makes real PDFs for tests: make_pdf(["Page one.", "", "Page three."]). See build_pdf."""
+    return build_pdf

@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.modules.documents import storage
 from app.modules.documents.models import Document
+from app.modules.processing import extraction
+from app.modules.processing.errors import ProcessingError
 from app.modules.processing.models import ProcessingJob
 
 logger = logging.getLogger(__name__)
@@ -28,10 +30,6 @@ POLL_SECONDS = 2.0
 UNEXPECTED_FAILURE = "Processing failed unexpectedly. Retry it, and if it fails again, tell your Admin."
 
 SessionFactory = sessionmaker[Session]
-
-
-class ProcessingError(Exception):
-    """A document can't be processed, for a reason its owner can act on. The message is shown to them (PRC-08)."""
 
 
 @dataclass(frozen=True)
@@ -73,10 +71,14 @@ def claim_next_job(session_factory: SessionFactory) -> ClaimedJob | None:
 def process(job: ClaimedJob) -> None:
     """Turns the document into searchable chunks (PRC-03 to PRC-06). Raises ProcessingError if it can't.
 
-    Phase 5 fills this in step by step. For now it only checks that the file is there.
+    Phase 5 fills this in step by step. For now it extracts the text, and keeps nothing yet: chunking
+    and embeddings follow.
     """
-    if not storage.path_for(job.storage_key).is_file():
+    path = storage.path_for(job.storage_key)
+    if not path.is_file():
         raise ProcessingError("The uploaded file is missing. Delete this document and upload it again.")
+    pages = extraction.extract_pages(path, job.content_type)
+    logger.info("Extracted %s pages with text from document %s", len(pages), job.document_id)
 
 
 def finish_job(
@@ -113,8 +115,10 @@ def run_next_job(session_factory: SessionFactory) -> bool:
     try:
         process(job)
     except ProcessingError as error:
-        logger.info("Document %s failed: %s", job.document_id, error)
-        finish_job(session_factory, job, failure=str(error), error_message=str(error))
+        # The error that caused it, if any, is kept with the job, but not shown to the owner
+        details = f"{error} ({error.__cause__!r})" if error.__cause__ else str(error)
+        logger.info("Document %s failed: %s", job.document_id, details)
+        finish_job(session_factory, job, failure=str(error), error_message=details)
     except Exception as error:
         # A bug, or something nobody foresaw. The traceback goes to the log, the error to the job.
         logger.exception("Processing document %s failed unexpectedly", job.document_id)
