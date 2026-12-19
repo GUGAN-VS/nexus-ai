@@ -50,8 +50,8 @@ async def upload_document(request: Request, filename: Filename, user: CurrentUse
 
 @router.get("", responses=error_responses(401, 403))
 async def list_documents(user: CurrentUser, db: DbSession) -> DocumentList:
-    """The user's library, newest first (DOC-03). Each document has its owner, so the frontend can show
-    My documents and, once sharing exists, Shared with me."""
+    """The user's library, newest first: their own documents and the ones shared with them (DOC-03).
+    Each document has its owner, so the frontend can split the list into My documents and Shared with me."""
     documents = await service.list_library(db, user)
     return DocumentList(items=[DocumentDetails.model_validate(document) for document in documents])
 

@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.6 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.7 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -92,6 +92,9 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 ## 7. Documents
 - `POST /api/documents?filename=report.pdf` uploads one file. The request body is the file itself, not a form (ADR-014): `fetch(url, {method: "POST", body: file})`. It returns the new document (201), with status `uploaded`.
 - The server checks the file by its content, not just its name (DOC-02): a `.pdf` must really be a PDF, and a `.txt` must be UTF-8 text. Errors: 415 `unsupported_file_type`, 413 `file_too_large` (over the limit from `GET /api/settings`), 400 `empty_file`, and 422 for a missing or invalid `filename`. The `detail` says what to do.
-- `GET /api/documents` is the user's library, newest first. Each document includes its `owner` (`{id, full_name}`), so the frontend can split the list into My documents and Shared with me (DOC-03; sharing adds the second).
+- `GET /api/documents` is the user's library, newest first. Each document includes its `owner` (`{id, full_name}`), so the frontend can split the list into My documents and Shared with me (DOC-03).
 - `GET` and `DELETE /api/documents/{document_id}`: a document the user can't access gives 404 `document_not_found`, exactly like one that doesn't exist (SEC-03). Only the owner or an Admin can delete a document, and deleting it removes its file too (DOC-05).
 - `GET /api/admin/documents` lists every user's documents (DOC-04).
+- `GET /api/documents/{document_id}/shares` lists who has access, by name (SHR-03). `POST` to the same address with `{"user_ids": [...]}` gives one or more active users read-only access, and returns everyone who has it now (200); people who already have access, including the owner, are skipped. `DELETE /api/documents/{document_id}/shares/{user_id}` revokes one person's access, from their next request on.
+- Only the owner or an Admin manages access (SHR-04). Someone the document is shared with gets 403 `permission_denied` there, and when deleting it, because they can see it (SHR-02). Anyone else gets 404 `document_not_found`. Sharing with a deactivated or unknown user is a 409 `user_unavailable`; revoking access nobody has is a 404 `share_not_found`.
+- `GET /api/users` lists the active users, by name, with `id`, `full_name` and `email`: the people a document can be shared with (SHR-05). Every signed-in user can read it.
