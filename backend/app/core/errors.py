@@ -81,6 +81,22 @@ class ConflictError(AppError):
     detail = "This clashes with something that already exists. Refresh the page and try again."
 
 
+class FileTooLargeError(AppError):
+    """413: an upload over the Admin's size limit (DOC-02, SET-01)."""
+
+    status_code = 413
+    code = "file_too_large"
+    detail = "This file is over the upload limit. Upload a smaller file, or ask an Admin to raise the limit."
+
+
+class UnsupportedFileTypeError(AppError):
+    """415: an upload that isn't a PDF or TXT file, judged by its content (DOC-02)."""
+
+    status_code = 415
+    code = "unsupported_file_type"
+    detail = "Only PDF and TXT files can be uploaded."
+
+
 class TooManyAttemptsError(AppError):
     """429: too many attempts in a short time. Pass a Retry-After header with the seconds to wait."""
 

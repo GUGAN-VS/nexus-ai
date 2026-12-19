@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.5 · **Date:** 17 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.6 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -61,7 +61,7 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 
 **In the backend** (`app/core/errors.py`):
 - Report an error by raising an `AppError` subclass, from a route or a service: `raise NotFoundError("This document doesn't exist, or it isn't shared with you.", code="document_not_found")`. Don't raise FastAPI's `HTTPException`.
-- The table's 401, 403, 404 and 409 have classes already. The others are added with the feature that first needs them.
+- The table's 401, 403, 404, 409, 413, 415 and 429 have classes already. The others are added with the feature that first needs them.
 - List the errors a route can return, so they appear in the API docs: `responses=error_responses(404, 409)`. Routes that take input also list 422. The docs then show our format instead of FastAPI's default.
 - Unexpected exceptions become a 500 response automatically, and Uvicorn logs the traceback.
 
@@ -88,3 +88,10 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 - `GET /api/admin/audit-entries` returns the latest 100 Admin actions, newest first (ADM-08). Each entry has `actor` and `target` (`{id, full_name}`, or `null`), an `action` such as `user.deactivated`, and `details`, such as `{"from": "user", "to": "admin"}` for a role change. An entry with no `actor` was made by the setup command. Only real changes are recorded: a request that sends the current values, or is refused, adds nothing.
 - `GET /api/settings` returns the settings every signed-in user needs, such as `{"max_upload_mb": 20}` for the upload dialog. Admins change them with `PATCH /api/admin/settings` (SET-01): the limit is a whole number of MB from 1 to 50, it applies to new uploads only (SET-02), and each change goes in the audit log as `settings.changed`.
 - Permission checks happen in the service layer, so the API, the worker and other modules all get the same checks (SEC-02).
+
+## 7. Documents
+- `POST /api/documents?filename=report.pdf` uploads one file. The request body is the file itself, not a form (ADR-014): `fetch(url, {method: "POST", body: file})`. It returns the new document (201), with status `uploaded`.
+- The server checks the file by its content, not just its name (DOC-02): a `.pdf` must really be a PDF, and a `.txt` must be UTF-8 text. Errors: 415 `unsupported_file_type`, 413 `file_too_large` (over the limit from `GET /api/settings`), 400 `empty_file`, and 422 for a missing or invalid `filename`. The `detail` says what to do.
+- `GET /api/documents` is the user's library, newest first. Each document includes its `owner` (`{id, full_name}`), so the frontend can split the list into My documents and Shared with me (DOC-03; sharing adds the second).
+- `GET` and `DELETE /api/documents/{document_id}`: a document the user can't access gives 404 `document_not_found`, exactly like one that doesn't exist (SEC-03). Only the owner or an Admin can delete a document, and deleting it removes its file too (DOC-05).
+- `GET /api/admin/documents` lists every user's documents (DOC-04).
