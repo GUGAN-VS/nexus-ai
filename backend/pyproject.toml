@@ -20,6 +20,10 @@ dependencies = [
     # Install the CPU-only PyTorch build first (see README.md); pip then keeps it
     "torch>=2.5",
     "sentence-transformers>=3.3",
+    # The embedding model's tokenizer, to count tokens when chunking (ADR-009), and the download of its file.
+    # Both come with sentence-transformers already; listed because the code uses them directly.
+    "tokenizers>=0.20",
+    "huggingface-hub>=0.26",
 ]
 
 [project.optional-dependencies]

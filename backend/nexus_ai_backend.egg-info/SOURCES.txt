@@ -31,6 +31,7 @@ app/modules/documents/schemas.py
 app/modules/documents/service.py
 app/modules/documents/storage.py
 app/modules/processing/__init__.py
+app/modules/processing/chunking.py
 app/modules/processing/errors.py
 app/modules/processing/extraction.py
 app/modules/processing/models.py
@@ -60,6 +61,7 @@ tests/test_access_control.py
 tests/test_admin_users.py
 tests/test_audit_log.py
 tests/test_auth.py
+tests/test_chunking.py
 tests/test_cli.py
 tests/test_database_session.py
 tests/test_documents.py

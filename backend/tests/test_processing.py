@@ -1,4 +1,4 @@
-"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01, PRC-02, PRC-07.
+"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01, PRC-02, PRC-05, PRC-07.
 
 The worker is synchronous, so these async tests call its functions directly. That's fine here: while a
 worker function runs, the test simply waits for it.
@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import create_sync_engine
 from app.modules.processing import extraction, worker
-from app.modules.processing.models import ProcessingJob
+from app.modules.processing.chunking import Chunk
+from app.modules.processing.models import DocumentChunk, ProcessingJob
 from app.modules.users.models import User
 from app.modules.users.service import create_user
 
@@ -73,6 +74,14 @@ async def jobs(db_session: AsyncSession) -> list[Row[Any]]:
     return list((await db_session.execute(query)).all())
 
 
+async def chunks(db_session: AsyncSession) -> list[tuple[Any, ...]]:
+    """Every chunk's place, page and text, in order."""
+    query = select(DocumentChunk.chunk_index, DocumentChunk.page_number, DocumentChunk.content).order_by(
+        DocumentChunk.document_id, DocumentChunk.chunk_index
+    )
+    return [tuple(row) for row in await db_session.execute(query)]
+
+
 async def test_an_upload_waits_in_the_queue(
     client: AsyncClient, db_session: AsyncSession, asha: User, pdf: bytes
 ) -> None:
@@ -84,9 +93,13 @@ async def test_an_upload_waits_in_the_queue(
 
 
 async def test_the_worker_makes_a_queued_document_ready(
-    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+    client: AsyncClient,
+    db_session: AsyncSession,
+    asha: User,
+    worker_sessions: sessionmaker[Session],
+    make_pdf: Callable[[list[str]], bytes],
 ) -> None:
-    document_id = await upload(client, pdf)
+    document_id = await upload(client, make_pdf(["Page one.", "", "Page three."]))
 
     assert worker.run_next_job(worker_sessions) is True
 
@@ -96,18 +109,22 @@ async def test_the_worker_makes_a_queued_document_ready(
     [job] = await jobs(db_session)
     assert job.status == "succeeded"
     assert job.started_at <= job.finished_at
+    # Its chunks are saved: short pages are one chunk each, with their page numbers
+    assert await chunks(db_session) == [(0, 1, "Page one."), (1, 3, "Page three.")]
     # Nothing left to do
     assert worker.run_next_job(worker_sessions) is False
 
 
 async def test_a_text_file_is_processed_too(
-    client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session]
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session]
 ) -> None:
     document_id = await upload(client, b"Some notes.\r\nIn a text file.", "notes.txt")
 
     worker.run_next_job(worker_sessions)
 
     assert (await document(client, document_id))["status"] == "ready"
+    # Cleaned, and without a page number
+    assert await chunks(db_session) == [(0, None, "Some notes.\nIn a text file.")]
 
 
 async def test_a_scanned_pdf_fails_with_the_prc07_message(
@@ -196,6 +213,29 @@ async def test_an_unexpected_error_fails_the_document_without_details(
     assert "a bug" in job.error_message
 
 
+async def test_a_failure_while_saving_fails_the_document(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    asha: User,
+    worker_sessions: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    pdf: bytes,
+) -> None:
+    def chunk_the_database_refuses(job: worker.ClaimedJob) -> list[Chunk]:
+        # A chunk without tokens breaks a CHECK constraint of document_chunks
+        return [Chunk(1, "Fine.", 2), Chunk(1, "", 0)]
+
+    monkeypatch.setattr(worker, "process", chunk_the_database_refuses)
+    document_id = await upload(client, pdf)
+
+    worker.run_next_job(worker_sessions)
+
+    # Not stuck at Processing, and none of its chunks saved
+    failed = await document(client, document_id)
+    assert (failed["status"], failed["failure_reason"]) == ("failed", worker.UNEXPECTED_FAILURE)
+    assert await chunks(db_session) == []
+
+
 async def test_a_job_another_worker_has_locked_is_skipped(
     client: AsyncClient, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
 ) -> None:
@@ -218,10 +258,11 @@ async def test_a_document_deleted_while_being_processed_is_no_problem(
     assert job is not None
 
     assert (await client.delete(f"/api/documents/{document_id}")).status_code == 204
-    # Recording the result changes nothing, and raises nothing
-    worker.finish_job(worker_sessions, job)
+    # Saving the result saves nothing, and raises nothing
+    worker.finish_job(worker_sessions, job, [Chunk(1, "A page with some text.", 6)])
 
     assert await db_session.scalar(select(func.count()).select_from(ProcessingJob)) == 0
+    assert await chunks(db_session) == []
 
 
 async def test_a_document_has_one_active_job_at_most(

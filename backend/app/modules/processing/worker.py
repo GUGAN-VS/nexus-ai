@@ -12,15 +12,17 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import get_settings
 from app.modules.documents import storage
 from app.modules.documents.models import Document
-from app.modules.processing import extraction
+from app.modules.processing import chunking, extraction
+from app.modules.processing.chunking import Chunk
 from app.modules.processing.errors import ProcessingError
-from app.modules.processing.models import ProcessingJob
+from app.modules.processing.models import DocumentChunk, ProcessingJob
 
 logger = logging.getLogger(__name__)
 
@@ -68,40 +70,73 @@ def claim_next_job(session_factory: SessionFactory) -> ClaimedJob | None:
         return ClaimedJob(job.id, document.id, document.storage_key, document.content_type)
 
 
-def process(job: ClaimedJob) -> None:
-    """Turns the document into searchable chunks (PRC-03 to PRC-06). Raises ProcessingError if it can't.
+def process(job: ClaimedJob) -> list[Chunk]:
+    """Turns the document into chunks of text (PRC-03 to PRC-05). Raises ProcessingError if it can't.
 
-    Phase 5 fills this in step by step. For now it extracts the text, and keeps nothing yet: chunking
-    and embeddings follow.
+    Their embeddings (PRC-06) are the last step still to come.
     """
     path = storage.path_for(job.storage_key)
     if not path.is_file():
         raise ProcessingError("The uploaded file is missing. Delete this document and upload it again.")
     pages = extraction.extract_pages(path, job.content_type)
-    logger.info("Extracted %s pages with text from document %s", len(pages), job.document_id)
+    chunks = chunking.split_into_chunks(pages, chunking.load_tokenizer(get_settings().embedding_model))
+    logger.info("Document %s: %s pages with text, %s chunks", job.document_id, len(pages), len(chunks))
+    return chunks
 
 
-def finish_job(
-    session_factory: SessionFactory, job: ClaimedJob, *, failure: str | None = None, error_message: str | None = None
-) -> None:
-    """Records the result: the job succeeded and the document is Ready, or both failed (PRC-02).
+def finish_job(session_factory: SessionFactory, job: ClaimedJob, chunks: list[Chunk]) -> None:
+    """Saves the chunks, and marks the job succeeded and the document Ready (PRC-02), all in one transaction.
+
+    Either everything is saved or nothing is: a document is never Ready with only some of its chunks.
+    """
+    now = datetime.now(UTC)
+    with session_factory() as db:
+        # Locks the document's row until the commit, so it can't be deleted halfway through. If it's
+        # gone already, there's nothing to save: deleting it deleted this job too.
+        document_id = db.scalar(select(Document.id).where(Document.id == job.document_id).with_for_update())
+        if document_id is None:
+            return
+
+        if chunks:
+            # One INSERT for all the chunks, rather than one per chunk
+            db.execute(
+                insert(DocumentChunk),
+                [
+                    {
+                        "document_id": document_id,
+                        "chunk_index": index,
+                        "page_number": chunk.page_number,
+                        "content": chunk.content,
+                        "token_count": chunk.token_count,
+                    }
+                    for index, chunk in enumerate(chunks)
+                ],
+            )
+        db.execute(update(ProcessingJob).where(ProcessingJob.id == job.id).values(status="succeeded", finished_at=now))
+        db.execute(
+            update(Document)
+            .where(Document.id == document_id)
+            .values(status="ready", failure_reason=None, processed_at=now)
+        )
+        db.commit()
+
+
+def fail_job(session_factory: SessionFactory, job: ClaimedJob, failure: str, error_message: str) -> None:
+    """Marks the job and its document failed (PRC-02).
 
     `failure` is the reason the owner sees; `error_message` the technical one, kept with the job.
     UPDATE statements rather than loaded objects: if the document was deleted meanwhile, they simply
     change nothing.
     """
-    now = datetime.now(UTC)
     with session_factory() as db:
         db.execute(
             update(ProcessingJob)
             .where(ProcessingJob.id == job.id)
-            .values(status="failed" if failure else "succeeded", error_message=error_message, finished_at=now)
+            .values(status="failed", error_message=error_message, finished_at=datetime.now(UTC))
         )
-        if failure:
-            document_values = {"status": "failed", "failure_reason": failure}
-        else:
-            document_values = {"status": "ready", "failure_reason": None, "processed_at": now}
-        db.execute(update(Document).where(Document.id == job.document_id).values(**document_values))
+        db.execute(
+            update(Document).where(Document.id == job.document_id).values(status="failed", failure_reason=failure)
+        )
         db.commit()
 
 
@@ -113,19 +148,19 @@ def run_next_job(session_factory: SessionFactory) -> bool:
 
     logger.info("Processing document %s (job %s)", job.document_id, job.id)
     try:
-        process(job)
+        # Saving is inside the try too: if it fails, the document fails, instead of staying Processing
+        finish_job(session_factory, job, process(job))
     except ProcessingError as error:
         # The error that caused it, if any, is kept with the job, but not shown to the owner
         details = f"{error} ({error.__cause__!r})" if error.__cause__ else str(error)
         logger.info("Document %s failed: %s", job.document_id, details)
-        finish_job(session_factory, job, failure=str(error), error_message=details)
+        fail_job(session_factory, job, str(error), details)
     except Exception as error:
         # A bug, or something nobody foresaw. The traceback goes to the log, the error to the job.
         logger.exception("Processing document %s failed unexpectedly", job.document_id)
-        finish_job(session_factory, job, failure=UNEXPECTED_FAILURE, error_message=repr(error))
+        fail_job(session_factory, job, UNEXPECTED_FAILURE, repr(error))
     else:
         logger.info("Document %s is ready", job.document_id)
-        finish_job(session_factory, job)
     return True
 
 

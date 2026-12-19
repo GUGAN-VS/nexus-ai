@@ -8,6 +8,8 @@ argon2-cffi>=23.1
 pypdf[crypto]>=7.4
 torch>=2.5
 sentence-transformers>=3.3
+tokenizers>=0.20
+huggingface-hub>=0.26
 
 [dev]
 pytest>=8.3
