@@ -1,6 +1,6 @@
 # Nexus AI – API conventions
 
-**Version:** 1.7 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
+**Version:** 1.8 · **Date:** 19 December 2026 · **Decision record:** ADR-013 in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The rules every endpoint follows. The endpoints themselves are listed in the interactive API docs at http://localhost:8000/api/docs, generated from the code.
 
@@ -90,7 +90,7 @@ A feature uses a more specific code where the frontend needs to tell cases apart
 - Permission checks happen in the service layer, so the API, the worker and other modules all get the same checks (SEC-02).
 
 ## 7. Documents
-- `POST /api/documents?filename=report.pdf` uploads one file. The request body is the file itself, not a form (ADR-014): `fetch(url, {method: "POST", body: file})`. It returns the new document (201), with status `uploaded`.
+- `POST /api/documents?filename=report.pdf` uploads one file. The request body is the file itself, not a form (ADR-014): `fetch(url, {method: "POST", body: file})`. It returns the new document (201), with status `uploaded`. The worker then processes it in the background (PRC-01): the status becomes `processing`, then `ready`, or `failed` with a `failure_reason` the owner can act on (PRC-02, PRC-08). The frontend checks the status again to follow along.
 - The server checks the file by its content, not just its name (DOC-02): a `.pdf` must really be a PDF, and a `.txt` must be UTF-8 text. Errors: 415 `unsupported_file_type`, 413 `file_too_large` (over the limit from `GET /api/settings`), 400 `empty_file`, and 422 for a missing or invalid `filename`. The `detail` says what to do.
 - `GET /api/documents` is the user's library, newest first. Each document includes its `owner` (`{id, full_name}`), so the frontend can split the list into My documents and Shared with me (DOC-03).
 - `GET` and `DELETE /api/documents/{document_id}`: a document the user can't access gives 404 `document_not_found`, exactly like one that doesn't exist (SEC-03). Only the owner or an Admin can delete a document, and deleting it removes its file too (DOC-05).

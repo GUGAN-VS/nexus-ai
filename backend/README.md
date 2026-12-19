@@ -1,6 +1,6 @@
 # Nexus AI – Backend
 
-FastAPI API (and, from Phase 5, the worker). Python 3.12, with Python's own `venv` and `pip`.
+FastAPI API and the background worker. Python 3.12, with Python's own `venv` and `pip`.
 
 ## First-time setup
 Run these in the Command Prompt, from the `backend` folder:
@@ -30,6 +30,14 @@ Keep `--reload` on Windows. Besides restarting on code changes, it makes Uvicorn
 - Interactive API docs: http://localhost:8000/api/docs
 
 Stop the server with Ctrl+C. Leave the virtual environment with `deactivate`.
+
+## The worker
+Uploaded documents are processed by a separate process, the worker (ADR-005). Start it in a second terminal, from `backend`:
+```
+.venv\Scripts\activate
+python -m app.worker
+```
+It logs each document it processes. Without it, uploads stay at status Uploaded, and the worker picks them up whenever it starts. Ctrl+C stops it after the current document.
 
 ## Admin accounts
 After the first `alembic upgrade head`, create the first Admin (AUTH-06):
