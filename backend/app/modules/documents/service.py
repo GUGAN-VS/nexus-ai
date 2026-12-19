@@ -1,4 +1,4 @@
-"""Documents (DOC-01 to DOC-05): uploading, listing and deleting, with the access rules (SRS §4).
+"""Documents (DOC-01 to DOC-05, PRC-08): uploading, listing, deleting and retrying, with the access rules (SRS §4).
 
 Every access check is here, in the service, so every caller gets the same rules (SEC-02). A document the
 user can't access is reported as not found, exactly like one that doesn't exist (SEC-03).
@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 from sqlalchemy import ColumnElement, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError, PermissionDeniedError
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.modules.documents import storage
 from app.modules.documents.models import Document
 from app.modules.processing import service as processing_service
@@ -28,6 +28,11 @@ MAX_FILENAME_LENGTH = 255
 class DocumentNotFoundError(NotFoundError):
     code = "document_not_found"
     detail = "This document doesn't exist, or it isn't shared with you."
+
+
+class DocumentNotFailedError(ConflictError):
+    code = "document_not_failed"
+    detail = "Only a document whose processing failed can be retried."
 
 
 def clean_filename(value: str) -> str:
@@ -133,3 +138,24 @@ async def delete_document(db: AsyncSession, user: User, document_id: uuid.UUID) 
         await storage.delete_file(document.storage_key)
     except OSError:
         logger.warning("Couldn't delete the file of document %s", document.id, exc_info=True)
+
+
+async def retry_processing(db: AsyncSession, user: User, document_id: uuid.UUID) -> Document:
+    """Queues a failed document to be processed again (PRC-08). Only its owner or an Admin may. Commits.
+
+    The document goes back to Uploaded, and a new job, the next attempt, waits for the worker.
+    """
+    document = await get_document_to_manage(db, user, document_id)
+    # Read the status again, locking the row until the commit: of two retries at the same moment, the
+    # second waits, then finds the document Uploaded, instead of queuing a second job.
+    status = await db.scalar(select(Document.status).where(Document.id == document.id).with_for_update())
+    if status is None:  # deleted meanwhile
+        raise DocumentNotFoundError()
+    if status != "failed":
+        raise DocumentNotFailedError()
+
+    document.status = "uploaded"
+    document.failure_reason = None
+    await processing_service.enqueue_again(db, document.id)
+    await db.commit()
+    return document

@@ -21,13 +21,14 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.dependencies import SESSION_COOKIE
 from app.modules.auth.models import AuthSession
 from app.modules.auth.service import hash_token
 from app.modules.documents.models import Document
+from app.modules.processing.models import ProcessingJob
 from app.modules.sharing.models import DocumentShare
 from app.modules.users.models import User
 
@@ -45,6 +46,7 @@ RULES: dict[tuple[str, str], tuple[int, int, int, int, int]] = {
     ("GET", "/api/documents/{document_id}/shares"): (200, 403, 404, 200, 401),
     ("POST", "/api/documents/{document_id}/shares"): (200, 403, 404, 200, 401),
     ("DELETE", "/api/documents/{document_id}/shares/{user_id}"): (204, 403, 404, 204, 401),
+    ("POST", "/api/documents/{document_id}/retry"): (200, 403, 404, 200, 401),
 }
 
 # The error code that goes with each refusal
@@ -53,7 +55,10 @@ REFUSAL_CODES = {401: "not_authenticated", 403: "permission_denied", 404: "docum
 
 @dataclass
 class World:
-    """One document, owned by "owner" and shared with "viewer", and a signed-in browser for each person."""
+    """One document, owned by "owner" and shared with "viewer", and a signed-in browser for each person.
+
+    Its processing failed, so the owner and Admins can retry it.
+    """
 
     document_id: str
     users: dict[str, User]
@@ -94,15 +99,26 @@ async def world(app: FastAPI, db_session: AsyncSession) -> AsyncIterator[World]:
         document_id = uploaded.json()["id"]
         viewer_ids = {"user_ids": [str(users["viewer"].id)]}
         assert (await owner.post(f"/api/documents/{document_id}/shares", json=viewer_ids)).status_code == 200
+        # As if the worker had failed it (app/modules/processing/worker.py: fail_job)
+        await db_session.execute(
+            update(ProcessingJob).where(ProcessingJob.document_id == uuid.UUID(document_id)).values(status="failed")
+        )
+        await db_session.execute(
+            update(Document)
+            .where(Document.id == uuid.UUID(document_id))
+            .values(status="failed", failure_reason="Something went wrong.")
+        )
+        await db_session.commit()
         yield World(document_id=document_id, users=users, clients=clients)
 
 
 async def snapshot(db_session: AsyncSession, upload_dir: Path) -> tuple[set[object], ...]:
-    """Everything a request could change: the documents, the shares and the files on disk."""
-    documents = set(await db_session.scalars(select(Document.id)))
+    """Everything a request could change: the documents and their status, the shares, the jobs and the files."""
+    documents = set((await db_session.execute(select(Document.id, Document.status))).all())
     shares = set((await db_session.execute(select(DocumentShare.document_id, DocumentShare.user_id))).all())
+    jobs = set(await db_session.scalars(select(ProcessingJob.id)))
     files = {path.name for path in upload_dir.iterdir()}
-    return documents, shares, files
+    return documents, shares, jobs, files
 
 
 @pytest.mark.parametrize(

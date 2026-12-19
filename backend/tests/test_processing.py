@@ -1,4 +1,4 @@
-"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01 to PRC-07.
+"""The processing queue and the worker's job loop (app/modules/processing): ADR-005, PRC-01 to PRC-09.
 
 The worker is synchronous, so these async tests call its functions directly. That's fine here: while a
 worker function runs, the test simply waits for it. A stand-in replaces the embedding model, which is
@@ -240,6 +240,57 @@ async def test_a_failure_while_saving_fails_the_document(
     failed = await document(client, document_id)
     assert (failed["status"], failed["failure_reason"]) == ("failed", worker.UNEXPECTED_FAILURE)
     assert await chunks(db_session) == []
+
+
+async def test_jobs_left_running_fail_when_the_worker_starts(
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+) -> None:
+    interrupted = await upload(client, pdf, "interrupted.pdf")
+    waiting = await upload(client, pdf, "waiting.pdf")
+    # A worker took the first document, then crashed before finishing it
+    assert worker.claim_next_job(worker_sessions) is not None
+
+    assert worker.recover_interrupted_jobs(worker_sessions) == 1
+
+    failed = await document(client, interrupted)
+    assert (failed["status"], failed["failure_reason"]) == ("failed", worker.INTERRUPTED)
+    # A queued job wasn't interrupted: it simply hasn't started yet
+    assert (await document(client, waiting))["status"] == "uploaded"
+    assert [job.status for job in await jobs(db_session)] == ["failed", "queued"]
+
+
+async def test_a_failed_document_can_be_retried(
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+) -> None:
+    document_id = await upload(client, pdf)
+    worker.claim_next_job(worker_sessions)
+    worker.recover_interrupted_jobs(worker_sessions)
+
+    response = await client.post(f"/api/documents/{document_id}/retry")
+
+    assert response.status_code == 200
+    assert (response.json()["status"], response.json()["failure_reason"]) == ("uploaded", None)
+    # A new job for the second attempt. The first one stays, as history.
+    assert [(job.status, job.attempt) for job in await jobs(db_session)] == [("failed", 1), ("queued", 2)]
+    worker.run_next_job(worker_sessions)
+    assert (await document(client, document_id))["status"] == "ready"
+
+
+async def test_only_a_failed_document_can_be_retried(
+    client: AsyncClient, db_session: AsyncSession, asha: User, worker_sessions: sessionmaker[Session], pdf: bytes
+) -> None:
+    document_id = await upload(client, pdf)
+    retry = f"/api/documents/{document_id}/retry"
+
+    # Still waiting for the worker
+    response = await client.post(retry)
+    assert (response.status_code, response.json()["code"]) == (409, "document_not_failed")
+    worker.run_next_job(worker_sessions)
+    # Ready
+    response = await client.post(retry)
+    assert (response.status_code, response.json()["code"]) == (409, "document_not_failed")
+    # Neither added a job
+    assert len(await jobs(db_session)) == 1
 
 
 async def test_a_job_another_worker_has_locked_is_skipped(
