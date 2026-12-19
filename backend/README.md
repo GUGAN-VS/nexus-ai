@@ -39,6 +39,8 @@ python -m app.worker
 ```
 It logs each document it processes. Without it, uploads stay at status Uploaded, and the worker picks them up whenever it starts. Ctrl+C stops it after the current document.
 
+The first document it processes needs an internet connection: the worker downloads the embedding model's tokenizer from Hugging Face, which it uses to count tokens. Hugging Face keeps the file in `%USERPROFILE%\.cache\huggingface`, and the worker works offline from then on. The tests download it too, the first time.
+
 ## Admin accounts
 After the first `alembic upgrade head`, create the first Admin (AUTH-06):
 ```

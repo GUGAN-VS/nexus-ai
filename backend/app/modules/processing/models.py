@@ -1,4 +1,4 @@
-"""The processing_jobs table (docs/DATABASE.md, ADR-005): the worker's queue, one row per processing run.
+"""The worker's tables (docs/DATABASE.md): its queue of jobs, and the chunks it makes from each document.
 
 A job waits as queued until the worker claims it, runs, then ends as succeeded or failed. A retry adds a
 new job with the next attempt number (PRC-08), so the history of every run is kept.
@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -43,3 +43,31 @@ class ProcessingJob(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+
+class DocumentChunk(Base):
+    """A piece of one page of a document, small enough for the embedding model (PRC-05, ADR-009).
+
+    The chunks hold all of a document's extracted text: there's no other copy (docs/DATABASE.md §2).
+    """
+
+    __tablename__ = "document_chunks"
+    __table_args__ = (
+        # Each chunk has its own place in its document. The index behind this constraint starts with
+        # document_id, so it also finds a document's chunks quickly: no separate index needed.
+        UniqueConstraint("document_id", "chunk_index"),
+        CheckConstraint("chunk_index >= 0", name="chunk_index"),
+        CheckConstraint("page_number >= 1", name="page_number"),
+        CheckConstraint("token_count > 0", name="token_count"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    # CASCADE: deleting a document deletes its chunks
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    # 0 for the first chunk, then 1, 2, ... in reading order
+    chunk_index: Mapped[int]
+    # Counts from 1. Null for a TXT file, which has no pages.
+    page_number: Mapped[int | None]
+    content: Mapped[str]
+    # Counted with the embedding model's tokenizer, without the 2 tokens the model adds
+    token_count: Mapped[int]

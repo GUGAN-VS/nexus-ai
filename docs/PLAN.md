@@ -1,6 +1,6 @@
 # Nexus AI – Development Plan
 
-**Version:** 1.20 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
+**Version:** 1.21 · **Date:** 19 December 2026 · **Budget:** ₹0 (software and service costs)
 **Replaces:** v1.1 (`plan/Nexus_AI_Development_Plan_v1.1.docx`)
 
 ## 1. Project overview
@@ -130,7 +130,7 @@ The Ollama benchmark comes first. It tests the riskiest assumption, that a local
 ### Phase 5 – Document processing
 - [x] Worker and job queue (`python -m app.worker`, `app/modules/processing`)
 - [x] PDF and TXT extraction and cleaning (`app/modules/processing/extraction.py`)
-- [ ] Chunking
+- [x] Chunking (`app/modules/processing/chunking.py`, `document_chunks` table)
 - [ ] Embeddings stored in pgvector
 - [ ] Failure handling, retry, recovery of interrupted jobs
 
@@ -176,7 +176,7 @@ Production readiness must be shown with tests and operational evidence, not assu
 - Record decisions in `docs/ARCHITECTURE.md` as ADRs.
 
 ## 7. Next steps
-1. Chunking (PRC-05, ADR-009): split each page's text into chunks of about 200 tokens with 40 tokens of overlap, at sentence boundaries and never across pages, counting tokens with the all-MiniLM-L6-v2 tokenizer.
+1. Embeddings (PRC-06, ADR-003): compute each chunk's embedding with all-MiniLM-L6-v2 through sentence-transformers and store it in a `vector(384)` column (migration 0010). Documents that became Ready before that get processed again.
 
 ## 8. Success criteria
 An authenticated user can upload an English PDF or TXT file, wait for processing to finish, ask a question about its contents, and receive an accurate answer with citations to the source. Users only ever see documents they own or that were shared with them. The application runs locally and has automated tests covering its critical workflows.
@@ -204,3 +204,4 @@ An authenticated user can upload an English PDF or TXT file, wait for processing
 | 1.18 | 19 Dec 2026 | Access-control tests (SEC-06): every endpoint for one document, tried by the owner, a viewer, another user, an Admin and someone signed out. Phase 4 complete. |
 | 1.19 | 19 Dec 2026 | Phase 5 started: the worker and its job queue (ADR-005): `processing_jobs` table (migration 0008), a job for every upload, and `python -m app.worker`. For now processing only checks the file is there; extraction, chunking and embeddings follow. |
 | 1.20 | 19 Dec 2026 | PDF and TXT extraction and cleaning (PRC-03, PRC-04, PRC-07): pypdf added. The worker reads each PDF page's text, or the TXT file, and cleans it; a PDF without text, one that needs a password and a damaged one fail with a reason the owner can act on. Nothing is stored yet: chunking comes next. |
+| 1.21 | 19 Dec 2026 | Chunking (PRC-05): `document_chunks` table (migration 0009). Chunks of at most 200 tokens, counted with the embedding model's tokenizer, break between sentences with up to 40 tokens of overlap and never cross pages. A document becomes Ready together with its chunks, in one transaction. Embeddings come next. |
